@@ -4,6 +4,7 @@ import { transferStudent } from "./actions";
 import { Card, Field } from "@/components/ui";
 import { FormMessage } from "@/components/form";
 import { today } from "@/lib/format";
+import RecoveredMark from "@/components/Recovered";
 
 export type Pupil = {
   id: number; name: string; enrollment_no: string; center_id: number; center_name: string;
@@ -63,6 +64,7 @@ export default function TransferForm({
                     className="flex w-full items-center gap-2 border-b border-[#f1f1f6] px-3 py-2 text-left text-[13px] last:border-b-0 hover:bg-[#fafaff]">
                     <span className="min-w-0 flex-1 truncate">
                       <span className="font-medium">{p.name}</span>
+                      <RecoveredMark id={p.id} />
                       {p.father_name && <span className="text-[var(--muted)]"> · s/o, d/o {p.father_name}</span>}
                     </span>
                     <span className="text-[12px] text-[var(--muted)]">{p.center_name} · {p.class_name ?? "—"}</span>

@@ -9,6 +9,7 @@ import { canManageHqStock, isTeaching } from "@/lib/roles";
 import { isGlobalRole } from "@/lib/roles";
 import Pager from "@/components/Pager";
 import { pageFrom, pageWindow, totalOf } from "@/lib/paginate";
+import RecoveredMark from "@/components/Recovered";
 
 export default async function SuppliesPage({
   searchParams,
@@ -276,7 +277,7 @@ export default async function SuppliesPage({
                       <tr key={r.id}>
                         <td className="whitespace-nowrap">{fmtDate(r.issued_on)}</td>
                         <td>
-                          <div className="font-medium">{r.student.trim()}</div>
+                          <div className="font-medium">{r.student.trim()}<RecoveredMark no={r.enrollment_no} /></div>
                           <div className="font-mono text-[11px] text-[var(--faint)]">{r.enrollment_no}</div>
                         </td>
                         <td>{r.item}</td>

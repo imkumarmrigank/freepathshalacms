@@ -23,6 +23,7 @@ import TransportCard from "./TransportCard";
 import { isGlobalRole, isTeaching } from "@/lib/roles";
 import { getT } from "@/lib/i18n";
 import { engagementLabel, parentLabel } from "@/lib/ptm-meta";
+import RecoveredMark from "@/components/Recovered";
 
 const STATUS_TONE: Record<string, string> = {
   active: "ok", inactive: "mute", graduated: "info", transferred: "mute", dropped: "bad", suspended: "warn",
@@ -150,6 +151,7 @@ export default async function StudentPage({
       <PageHeader
         title={<>{fullName(student)}
           <FlagMark status={flag?.status} urgency={flag?.urgency} raisedOn={flag?.raised_on} />
+          <RecoveredMark id={student.id} />
           <SiblingMark count={sib.n} names={sib.names} />
           <TransportMark mode={student.transport_mode} /></>}
         subtitle={`${student.enrollment_no} · ${student.center_name}${

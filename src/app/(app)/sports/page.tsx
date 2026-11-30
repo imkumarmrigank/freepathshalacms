@@ -7,6 +7,7 @@ import { childrenAt, openVisit, sportsAt, visitsOn } from "@/lib/sports";
 import { currentSession } from "@/lib/queries";
 import { AddSportForm } from "./SportForms";
 import VisitCard from "./VisitCard";
+import RecoveredMark from "@/components/Recovered";
 
 export const metadata = { title: "Sports · Pehchaan" };
 
@@ -129,7 +130,7 @@ export default async function SportsPage({
                       {children.map((c) => (
                         <tr key={c.student_id}>
                           <td>
-                            <div className="font-medium">{c.first_name} {c.last_name ?? ""}</div>
+                            <div className="font-medium">{c.first_name} {c.last_name ?? ""}<RecoveredMark id={c.student_id} /></div>
                             <div className="font-mono text-[11px] text-[var(--faint)]">{c.enrollment_no}</div>
                           </td>
                           <td className="text-[var(--muted)]">{c.class_name ?? "—"}{c.section ? ` · ${c.section}` : ""}</td>

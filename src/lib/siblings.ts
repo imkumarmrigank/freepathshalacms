@@ -164,6 +164,77 @@ export async function fillSiblings<T extends object>(rows: T[]): Promise<T[]> {
   return rows;
 }
 
+type Kin = {
+  id: number; name: string; class_name: string | null; status: string;
+  fa: string | null; ma: string | null; ga: string | null; phone: string | null;
+  father: string | null; mother: string | null;
+};
+
+/**
+ * The same match for a whole list at once, for exports. SIBLING_COLS compares
+ * every row with every child inside the database, which for the full roll runs
+ * past the statement time limit. This reads the children once and matches them
+ * through lookup tables instead. Keep the rules in step with SIBLING_MATCH.
+ */
+export async function fillAllSiblings<T extends object>(rows: T[]): Promise<T[]> {
+  const [kids, links] = await Promise.all([
+    query<Kin>(
+      `SELECT s.id, trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS name,
+              (SELECT max(cl.name) FROM enrollments e
+                 JOIN academic_sessions a ON a.id = e.session_id AND a.is_current
+                 JOIN class_levels cl ON cl.id = e.class_level_id
+                WHERE e.student_id = s.id AND e.status = 'active') AS class_name,
+              s.status,
+              s.father_aadhaar_number AS fa, s.mother_aadhaar_number AS ma,
+              s.guardian_aadhaar_number AS ga, s.primary_phone AS phone,
+              s.father_name AS father, s.mother_name AS mother
+         FROM students s`),
+    query<{ student_a: number; student_b: number }>(
+      "SELECT student_a, student_b FROM student_siblings"),
+  ]);
+
+  const norm = (v: string | null) => (v ?? "").trim().toLowerCase();
+  const keysOf = (k: Kin) => [
+    k.fa && `fa|${k.fa}`, k.ma && `ma|${k.ma}`, k.ga && `ga|${k.ga}`,
+    k.phone && norm(k.father) && `pf|${k.phone}|${norm(k.father)}`,
+    k.phone && norm(k.mother) && `pm|${k.phone}|${norm(k.mother)}`,
+  ].filter((x): x is string => Boolean(x));
+
+  const byId = new Map(kids.map((k) => [Number(k.id), k]));
+  const byKey = new Map<string, number[]>();
+  for (const k of kids) {
+    if (k.status !== "active") continue;     // only children on the roll are counted
+    for (const key of keysOf(k)) {
+      const list = byKey.get(key);
+      if (list) list.push(Number(k.id)); else byKey.set(key, [Number(k.id)]);
+    }
+  }
+  const linked = new Map<number, number[]>();
+  for (const l of links) {
+    for (const [a, b] of [[l.student_a, l.student_b], [l.student_b, l.student_a]]) {
+      linked.set(Number(a), [...(linked.get(Number(a)) ?? []), Number(b)]);
+    }
+  }
+
+  for (const r of rows) {
+    const id = Number((r as any).sibling_sid);
+    delete (r as any).sibling_sid;
+    const me = byId.get(id);
+    if (!me) continue;
+    const found = new Set<number>();
+    for (const key of keysOf(me)) for (const x of byKey.get(key) ?? []) found.add(x);
+    for (const x of linked.get(id) ?? []) if (byId.get(x)?.status === "active") found.add(x);
+    found.delete(id);
+    const names = [...found].map((x) => {
+      const k = byId.get(x)!;
+      return k.class_name ? `${k.name} · ${k.class_name}` : k.name;
+    }).sort();
+    (r as any).sibling_count = names.length;
+    (r as any).sibling_names = names.length ? names.join(", ") : null;
+  }
+  return rows;
+}
+
 /** The same reckoning for one child, for their own page. */
 export async function siblingMark(studentId: number) {
   const rows = await query<{ n: number; names: string | null }>(

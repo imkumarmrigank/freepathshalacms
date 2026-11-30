@@ -8,6 +8,7 @@ import { SERIES } from "@/lib/chart-palette";
 import { fmtDate, today } from "@/lib/format";
 import { centersForUser, currentSession, resolveCenterId } from "@/lib/queries";
 import { isGlobalRole } from "@/lib/roles";
+import RecoveredMark from "@/components/Recovered";
 import {
   absenceReasons, attendanceByCentre, attendanceByClass, attendanceByDay,
   attendanceHeadline, mostAbsent, unmarkedToday,
@@ -192,6 +193,7 @@ export default async function AttendanceDashboardPage({
                     <td>
                       <Link href={`/students/${r.student_id}`}
                         className="font-medium hover:text-[var(--brand)]">{r.student}</Link>
+                      <RecoveredMark id={r.student_id} />
                       <FlagMark status={r.flag_status} urgency={r.flag_urgency}
                         raisedOn={r.flag_on} />
                       <div className="font-mono text-[11px] text-[var(--faint)]">

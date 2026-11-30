@@ -14,6 +14,7 @@ import Pager from "@/components/Pager";
 import { pageFrom, pageWindow, totalOf } from "@/lib/paginate";
 import { getT } from "@/lib/i18n";
 import { engagementLabel, parentLabel } from "@/lib/ptm-meta";
+import RecoveredMark from "@/components/Recovered";
 
 const TONE: Record<string, string> = { attentive: "ok", neutral: "warn", resistant: "bad" };
 
@@ -123,6 +124,7 @@ export default async function PtmPage({
                           <div className="truncate font-medium">
                             {fullName(r)}
                             <FlagMark status={r.flag_status} urgency={r.flag_urgency} raisedOn={r.flag_on} />
+                            <RecoveredMark no={r.enrollment_no} />
                             <SiblingMark count={r.sibling_count} names={r.sibling_names} />
                             <TransportMark mode={r.transport_mode} />
                           </div>

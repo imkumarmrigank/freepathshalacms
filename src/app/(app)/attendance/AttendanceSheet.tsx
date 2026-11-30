@@ -12,6 +12,7 @@ import FlagMark from "@/components/FlagMark";
 import SiblingMark from "@/components/SiblingMark";
 import TransportMark from "@/components/TransportMark";
 import { useT } from "@/components/LocaleProvider";
+import RecoveredMark from "@/components/Recovered";
 
 export type Row = {
   enrollment_id: number; student_id: number; enrollment_no: string;
@@ -176,6 +177,7 @@ export default function AttendanceSheet({
                           className="block truncate font-medium hover:text-[var(--brand)]">
                           {r.first_name} {r.last_name ?? ""}
                           <FlagMark status={r.flag_status} urgency={r.flag_urgency} raisedOn={r.flag_on} />
+                          <RecoveredMark id={r.student_id} />
                           <SiblingMark count={r.sibling_count} names={r.sibling_names} />
                           <TransportMark mode={r.transport_mode} />
                         </Link>

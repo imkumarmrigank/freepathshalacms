@@ -16,6 +16,7 @@ import DailyByCentre, { type CentreDay } from "./DailyByCentre";
 import AuditStanding from "./AuditStanding";
 import { getT } from "@/lib/i18n";
 import { engagementLabel, modeLabel, parentLabel } from "@/lib/ptm-meta";
+import RecoveredMark from "@/components/Recovered";
 
 const ENGAGEMENT_TONE: Record<string, string> = {
   attentive: "ok", neutral: "warn", resistant: "bad",
@@ -466,6 +467,7 @@ export default async function Dashboard({
                           className="font-medium hover:text-[var(--brand)]">
                           {b.student}
                         </Link>
+                        <RecoveredMark id={b.id} />
                         {b.flagged && (
                           <Badge tone="warn">{t("Counselling open")}</Badge>
                         )}

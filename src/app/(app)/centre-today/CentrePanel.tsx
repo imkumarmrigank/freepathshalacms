@@ -8,6 +8,7 @@ import { URGENCY_LABEL } from "@/lib/counselling-meta";
 import type { AuditDetail, CentreCard, FlagDetail, MeetingDetail } from "@/lib/centre-today";
 import Mark from "@/components/Mark";
 import { loadCentreDay } from "./actions";
+import RecoveredMark from "@/components/Recovered";
 
 type Loaded = Awaited<ReturnType<typeof loadCentreDay>>;
 
@@ -283,7 +284,7 @@ function Meetings({ rows }: { rows: MeetingDetail[] }) {
             className={`text-[12.5px] leading-[1.5] ${low
               ? "rounded-[7px] border-l-[3px] border-[#d98b8b] bg-[#fdeeee] px-2.5 py-1.5"
               : ""}`}>
-            <b>{m.student}</b>
+            <b>{m.student}</b><RecoveredMark id={m.student_id} />
             <span className="text-[var(--muted)]">
               {m.class_name && ` · ${m.class_name}`}
               {` · ${m.parent_present === "none" || !m.parent_present
@@ -352,7 +353,7 @@ function Flagged({ rows }: { rows: FlagDetail[] }) {
       <ul className="space-y-1.5">
         {rows.map((f) => (
           <li key={f.id} className="text-[12.5px] leading-[1.5] text-[#7a5a12]">
-            <b>{f.student}</b>
+            <b>{f.student}</b><RecoveredMark id={f.student_id} />
             {f.class_name && <span> · {f.class_name}</span>}
             <span> · {URGENCY_LABEL[f.urgency] ?? f.urgency}</span>
             {f.reasons?.length ? (

@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { currentSession } from "@/lib/queries";
-import { SIBLING_COLS, SIBLING_JOIN } from "@/lib/siblings";
+import { SIBLING_STUB, SIBLING_JOIN, fillAllSiblings } from "@/lib/siblings";
+import { recoveries } from "@/lib/recovered";
+import { recoveryCell } from "@/lib/recovery-label";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +65,7 @@ export async function GET(req: Request) {
               s.admission_date::text AS admission_date,
               e.source,
               sess.name AS session_name,
-              ${SIBLING_COLS}
+              ${SIBLING_STUB}
          FROM students s
          LEFT JOIN enrollments e ON e.student_id = s.id
            AND e.id = (SELECT id FROM enrollments WHERE student_id = s.id ORDER BY id DESC LIMIT 1)
@@ -76,13 +78,17 @@ export async function GET(req: Request) {
       params,
     );
 
+    await fillAllSiblings(rows);
+    const back = await recoveries();
+
     const header = row([
       "Period Start", "Centre Code", "Centre", "Class", "Session",
-      "Enrolment No", "Student", "Siblings", "Gender", "Admitted", "Source", "Status",
+      "Enrolment No", "Student", "Siblings", "Gender", "Admitted", "Source", "Status", "Recovered",
     ]);
     lines = [header, ...rows.map((r) => row([
       r.period_start, r.center_code, r.center_name, r.class_name, r.session_name,
       r.enrollment_no, r.student, r.sibling_names, r.gender, r.admission_date, r.source, r.status,
+      recoveryCell(back.byNo[r.enrollment_no ?? ""]),
     ]))];
   } else if (tab === "students") {
     const params: unknown[] = [];
@@ -111,7 +117,7 @@ export async function GET(req: Request) {
               s.whatsapp_number, s.address, s.city, s.state, s.pincode,
               s.religion, s.category, s.blood_group, s.aadhaar_number,
               s.admission_date::text AS admission_date, e.source, s.status,
-              ${SIBLING_COLS}
+              ${SIBLING_STUB}
          FROM students s
          LEFT JOIN enrollments e ON e.student_id = s.id
            ${sessionId ? "AND e.session_id = $1" : "AND e.id = (SELECT id FROM enrollments WHERE student_id = s.id ORDER BY id DESC LIMIT 1)"}
@@ -123,12 +129,15 @@ export async function GET(req: Request) {
       params,
     );
 
+    await fillAllSiblings(rows);
+    const back = await recoveries();
+
     const header = row([
       "Enrolment No", "Student", "Siblings", "Class", "Section", "Roll No",
       "Centre Code", "Centre", "Gender", "DOB", "Age",
       "Father", "Mother", "Phone", "Alt Phone", "WhatsApp",
       "Address", "City", "State", "Pincode", "Religion",
-      "Category", "Blood Group", "Aadhaar", "Admitted", "Source", "Status",
+      "Category", "Blood Group", "Aadhaar", "Admitted", "Source", "Status", "Recovered",
     ]);
     lines = [header, ...rows.map((r) => row([
       r.enrollment_no, r.student, r.sibling_names, r.class_name, r.section, r.roll_no,
@@ -136,6 +145,7 @@ export async function GET(req: Request) {
       r.father_name, r.mother_name, r.primary_phone, r.alt_phone, r.whatsapp_number,
       r.address, r.city, r.state, r.pincode, r.religion,
       r.category, r.blood_group, r.aadhaar_number, r.admission_date, r.source, r.status,
+      recoveryCell(back.byNo[r.enrollment_no ?? ""]),
     ]))];
   } else {
     // staff

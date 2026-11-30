@@ -9,6 +9,7 @@ import { isGlobalRole } from "@/lib/roles";
 import Filters from "@/components/Filters";
 import { centersForUser, resolveCenterId } from "@/lib/queries";
 import { SPECIAL_LEVEL_LABEL, SPECIAL_LEVEL_TONE } from "@/lib/sports-meta";
+import RecoveredMark from "@/components/Recovered";
 import {
   sportsHeadline, sportsRundown, sportsTalentList, sportsTeacherDays, sportsTeachers,
   sportsTurnout, sportsVisitsOn,
@@ -262,6 +263,7 @@ export default async function SportsDashboardPage({
                       <Link href={`/students/${t.student_id}`} className="font-medium hover:underline">
                         {t.student}
                       </Link>
+                      <RecoveredMark id={t.student_id} />
                       <div className="font-mono text-[11px] text-[var(--faint)]">{t.enrollment_no}</div>
                     </td>
                     <td className="text-[var(--muted)]">{t.center_name}</td>

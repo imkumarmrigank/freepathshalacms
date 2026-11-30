@@ -5,6 +5,7 @@ import { currentSession, listClasses } from "@/lib/queries";
 import { Alert, Card, Empty, PageHeader } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import TransferForm, { type Pupil } from "./TransferForm";
+import RecoveredMark from "@/components/Recovered";
 
 export const metadata = { title: "Transfer students · Pehchaan" };
 
@@ -83,6 +84,7 @@ export default async function TransfersPage({
                           <Link href={`/students/${r.student_id}`} className="font-medium hover:underline">
                             {r.student}
                           </Link>
+                          <RecoveredMark id={r.student_id} />
                           <div className="font-mono text-[11px] text-[var(--faint)]">{r.enrollment_no}</div>
                         </td>
                         <td>

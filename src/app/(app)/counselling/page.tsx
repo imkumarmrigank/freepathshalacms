@@ -11,6 +11,7 @@ import { FLAG_STATUS_LABEL, FLAG_STATUS_TONE } from "@/lib/counselling-meta";
 import { isGlobalRole } from "@/lib/roles";
 import WorkFlag from "./WorkFlag";
 import { getT } from "@/lib/i18n";
+import RecoveredMark from "@/components/Recovered";
 
 export const metadata = { title: "Counselling · Pehchaan" };
 
@@ -97,7 +98,7 @@ export default async function CounsellingPage({
                 <div className="flex flex-wrap items-center gap-2">
                   <Link href={`/students/${r.student_id}`}
                     className="text-[14px] font-medium hover:text-[var(--brand)]">
-                    {[r.first_name, r.last_name].filter(Boolean).join(" ")}
+                    {[r.first_name, r.last_name].filter(Boolean).join(" ")}<RecoveredMark id={r.student_id} />
                   </Link>
                   <span className="font-mono text-[12px] text-[var(--faint)]">{r.enrollment_no}</span>
                   <Badge tone={FLAG_STATUS_TONE[r.status]}>

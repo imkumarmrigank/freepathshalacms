@@ -16,6 +16,7 @@ import {
 } from "@/lib/counselling-meta";
 import { isGlobalRole, ROLE_LABEL, type Role } from "@/lib/roles";
 import { getT } from "@/lib/i18n";
+import RecoveredMark from "@/components/Recovered";
 
 export const metadata = { title: "Flagged students · Pehchaan" };
 
@@ -249,6 +250,7 @@ export default async function FlaggedStudentsPage({
                         className="font-medium hover:text-[var(--brand)]">
                         {[r.first_name, r.last_name].filter(Boolean).join(" ")}
                       </Link>
+                      <RecoveredMark id={r.student_id} />
                       <SiblingMark count={r.sibling_count} names={r.sibling_names} />
                       <TransportMark mode={r.transport_mode} />
                       {r.times_flagged > 1 && (

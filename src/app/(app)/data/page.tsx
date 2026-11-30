@@ -7,6 +7,7 @@ import Pager from "@/components/Pager";
 import { pageFrom, pageWindow, totalOf } from "@/lib/paginate";
 import { fmtDate } from "@/lib/format";
 import SiblingMark from "@/components/SiblingMark";
+import RecoveredMark from "@/components/Recovered";
 import { SIBLING_STUB, SIBLING_JOIN, fillSiblings } from "@/lib/siblings";
 
 const STUDENT_STATUSES = ["active", "inactive", "dropped", "transferred", "graduated", "suspended"];
@@ -248,10 +249,10 @@ export default async function DataExplorerPage({
             ]),
           ]}
         />
-        <Link href={`/api/data/export?${exportParams}`}
-          className="btn btn-ghost ml-auto whitespace-nowrap" prefetch={false}>
+        <a href={`/api/data/export?${exportParams}`} download
+          className="btn btn-ghost ml-auto whitespace-nowrap">
           ↓ Export CSV
-        </Link>
+        </a>
       </div>
 
       {/* Students table */}
@@ -283,6 +284,7 @@ export default async function DataExplorerPage({
                       <td className="whitespace-nowrap font-mono text-[11px]">{r.enrollment_no}</td>
                       <td className="whitespace-nowrap font-medium">
                         {r.student}
+                        <RecoveredMark no={r.enrollment_no} />
                         <SiblingMark count={r.sibling_count ? Number(r.sibling_count) : 0} names={r.sibling_names} />
                       </td>
                       <td className="text-[11px] text-[var(--muted)]">{r.sibling_names ?? "—"}</td>
@@ -349,6 +351,7 @@ export default async function DataExplorerPage({
                       <td className="whitespace-nowrap font-mono text-[11px]">{r.enrollment_no}</td>
                       <td className="whitespace-nowrap font-medium">
                         {r.student}
+                        <RecoveredMark no={r.enrollment_no} />
                         <SiblingMark count={r.sibling_count ? Number(r.sibling_count) : 0} names={r.sibling_names} />
                       </td>
                       <td className="text-[11px] text-[var(--muted)]">{r.sibling_names ?? "—"}</td>

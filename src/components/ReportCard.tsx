@@ -3,6 +3,7 @@ import Brand from "@/components/Brand";
 import { fmtDate, fullName } from "@/lib/format";
 import { conductLabel, grade, percentage } from "@/lib/exam-meta";
 import type { ReportCardData } from "@/lib/report-card";
+import RecoveredMark from "@/components/Recovered";
 
 const cell = "border border-[#e5e7eb] px-2.5 py-1.5";
 const headCell =
@@ -78,7 +79,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
       <table className="w-full border-collapse text-[13px]">
         <tbody>
           {([
-            [["Student name", fullName(student)], ["Enrolment no.", student.enrollment_no]],
+            [["Student name", <>{fullName(student)}<RecoveredMark id={student.id} /></>], ["Enrolment no.", student.enrollment_no]],
             [["Class", enrollment
                 ? `${enrollment.class_name}${enrollment.section ? ` · ${enrollment.section}` : ""}`
                 : "Not enrolled"],

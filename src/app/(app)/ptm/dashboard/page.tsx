@@ -17,6 +17,7 @@ import {
 } from "@/lib/ptm-dashboard";
 import { getT } from "@/lib/i18n";
 import type { T } from "@/lib/locale";
+import RecoveredMark from "@/components/Recovered";
 
 export const metadata = { title: "PTM dashboard · Pehchaan" };
 
@@ -404,6 +405,7 @@ export default async function PtmDashboardPage({
                     <td>
                       <Link href={`/ptm/${r.id}`} className="font-medium hover:underline">{r.student}</Link>
                       <FlagMark status={r.flag_status} urgency={r.flag_urgency} raisedOn={r.flag_on} />
+                      <RecoveredMark no={r.enrollment_no} />
                       <SiblingMark count={r.sibling_count} names={r.sibling_names} />
                       <TransportMark mode={r.transport_mode} />
                       <div className="font-mono text-[11px] text-[var(--faint)]">{r.enrollment_no}</div>
@@ -472,6 +474,7 @@ export default async function PtmDashboardPage({
                       <Link href={`/ptm/${r.id}`} className="font-medium hover:underline">
                         {r.student}
                       </Link>
+                      <RecoveredMark no={r.enrollment_no} />
                       <div className="font-mono text-[11px] text-[var(--faint)]">{r.enrollment_no}</div>
                     </td>
                     <td className="text-[var(--muted)]">{r.center_name}</td>
@@ -530,6 +533,7 @@ export default async function PtmDashboardPage({
                       <Link href={`/students/${r.student_id}`}
                         className="font-medium hover:text-[var(--brand)]">{r.student}</Link>
                       <FlagMark status={r.flag_status} urgency={r.flag_urgency} raisedOn={r.flag_on} />
+                      <RecoveredMark no={r.enrollment_no} />
                       <SiblingMark count={r.sibling_count} names={r.sibling_names} />
                       <TransportMark mode={r.transport_mode} />
                       <div className="font-mono text-[11px] text-[var(--faint)]">{r.enrollment_no}</div>

@@ -9,6 +9,7 @@ import { pageFrom, pageWindow } from "@/lib/paginate";
 import { fullName } from "@/lib/format";
 import { grade, percentage } from "@/lib/exam-meta";
 import { isGlobalRole } from "@/lib/roles";
+import RecoveredMark from "@/components/Recovered";
 
 export const metadata = { title: "Progress reports · Pehchaan" };
 
@@ -105,7 +106,7 @@ export default async function ProgressReportsPage({
                           className="flex items-center gap-2.5 hover:text-[var(--brand)]">
                           <Avatar name={fullName(r)} size={30} />
                           <span className="min-w-0">
-                            <span className="block truncate font-medium">{fullName(r)}</span>
+                            <span className="block truncate font-medium">{fullName(r)}<RecoveredMark id={r.student_id} /></span>
                             <span className="block font-mono text-[11px] text-[var(--faint)]">
                               {r.enrollment_no}
                             </span>

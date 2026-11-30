@@ -4,6 +4,7 @@ import { canTouchCenter, requireFeature } from "@/lib/auth";
 import { currentSession } from "@/lib/queries";
 import { Alert, Avatar, Badge, Card, Empty, PageHeader } from "@/components/ui";
 import { fmtDate, today } from "@/lib/format";
+import RecoveredMark from "@/components/Recovered";
 import {
   attendanceOn, candidatesFor, playersOf, sportById, testsOf, turnout,
 } from "@/lib/sports";
@@ -101,7 +102,7 @@ export default async function SportPage({
                             <div className="flex items-center gap-2.5">
                               <Avatar name={name(p)} size={28} />
                               <div className="min-w-0">
-                                <div className="truncate font-medium">{name(p)}</div>
+                                <div className="truncate font-medium">{name(p)}<RecoveredMark id={p.student_id} /></div>
                                 <div className="font-mono text-[11px] text-[var(--faint)]">{p.enrollment_no}</div>
                               </div>
                             </div>
@@ -191,6 +192,7 @@ export default async function SportPage({
                 <div key={p.student_id} className="py-3">
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     <span className="font-medium">{name(p)}</span>
+                    <RecoveredMark id={p.student_id} />
                     <span className="text-[12px] text-[var(--muted)]">
                       {p.class_name ?? "—"} · turnout {rate(p.student_id)}
                     </span>

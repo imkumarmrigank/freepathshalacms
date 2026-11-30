@@ -10,6 +10,9 @@ import { outOfFive } from "./audit-meta";
 
 export type ReportColumn = { key: string; label: string; width?: number; numeric?: boolean };
 export type ReportRow = Record<string, string | number | null>;
+import { recoveries } from "./recovered";
+import { recoveryCell } from "./recovery-label";
+
 export type ReportResult = {
   title: string;
   subtitle: string;
@@ -78,6 +81,9 @@ export async function runReport(
   const scoped = { ...p, centerId };
   const period = `${p.from} to ${p.to}`;
 
+  return withRecovered(await build());
+
+  function build(): Promise<ReportResult> {
   switch (key) {
     case "dropouts":                     return dropouts(scoped, period);
     case "dropout-reasons":              return dropoutReasons(scoped, period);
@@ -131,6 +137,26 @@ export async function runReport(
     case "supply-requests":              return supplyRequestsReport(scoped, period);
     default: throw new Error("Unknown report.");
   }
+  }
+}
+
+/**
+ * Any report that lists children by name says which of them have come back to
+ * the roll, on screen and in the downloaded file alike.
+ */
+async function withRecovered(result: ReportResult): Promise<ReportResult> {
+  const at = result.columns.findIndex((c) => c.key === "student");
+  if (at < 0) return result;
+  const back = await recoveries();
+  const columns = [...result.columns];
+  columns.splice(at + 1, 0, { key: "recovered", label: "Recovered", width: 34 });
+  return {
+    ...result,
+    columns,
+    rows: result.rows.map((r) => ({
+      ...r, recovered: recoveryCell(back.byNo[String(r.enrollment_no ?? "")]),
+    })),
+  };
 }
 
 /* ------------------------------------------------------------ counselling */
@@ -2095,7 +2121,7 @@ async function reactivations(p: ReportParams, period: string): Promise<ReportRes
     ],
     rows: rows.map((r) => ({
       reactivated_on: String(r.reactivated_on).slice(0, 10), student: r.student,
-      enrollment_no: r.enrollment_no, was: r.from_status === "graduated" ? "Passed out" : "Suspended",
+      enrollment_no: r.enrollment_no, was: r.from_status === "graduated" ? "Passed out" : titleCase(r.from_status),
       from_centre: r.from_centre ?? "", to_centre: r.to_centre, from_class: r.from_class ?? "—",
       to_class: r.to_class, left_reason: r.left_reason ?? "", note: r.note ?? "",
       by_name: r.by_name ?? "", current_status: titleCase(r.current_status),

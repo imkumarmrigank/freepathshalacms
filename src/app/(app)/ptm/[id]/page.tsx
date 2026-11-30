@@ -10,6 +10,7 @@ import {
 import CloseFollowUp from "./CloseFollowUp";
 import { isGlobalRole } from "@/lib/roles";
 import { getT } from "@/lib/i18n";
+import RecoveredMark from "@/components/Recovered";
 
 const TONE: Record<string, string> = { attentive: "ok", neutral: "warn", resistant: "bad" };
 
@@ -59,7 +60,7 @@ export default async function InteractionPage({
       {created && <div className="mb-5"><Alert kind="ok">{t("Interaction recorded.")}</Alert></div>}
 
       <PageHeader
-        title={name}
+        title={<>{name}<RecoveredMark id={row.student_id} /></>}
         subtitle={`${row.enrollment_no} · ${row.class_name ? t(row.class_name) : "—"}`
           + ` · ${row.center_name}`}
         back={{ href: "/ptm", label: t("PTM interactions") }}

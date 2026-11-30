@@ -17,6 +17,8 @@ import { fmtDate } from "@/lib/format";
 import { dictFor, getLocale, getT } from "@/lib/i18n";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import LanguageToggle from "@/components/LanguageToggle";
+import { RecoveredProvider } from "@/components/Recovered";
+import { recoveries } from "@/lib/recovered";
 
 async function logout() {
   "use server";
@@ -49,6 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ),
     overridesForRole(user.role),
   ]);
+  const recovered = await recoveries();
   const hiddenHrefs = [...hiddenSet.hidden];
   const grantedHrefs = [...hiddenSet.granted];
 
@@ -74,6 +77,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <LocaleProvider locale={locale} dict={dictFor(locale)}>
+    <RecoveredProvider value={recovered}>
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-[236px] flex-none flex-col border-r border-[var(--border)] bg-white lg:flex">
         <Link href="/dashboard" className="block px-5 py-5">
@@ -148,6 +152,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <ChatBubble unread={unread} />
       <BirthdayToast kids={birthdayKids} />
     </div>
+    </RecoveredProvider>
     </LocaleProvider>
   );
 }

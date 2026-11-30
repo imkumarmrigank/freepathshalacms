@@ -16,6 +16,7 @@ import TransportMark from "@/components/TransportMark";
 import { SIBLING_STUB, SIBLING_JOIN, fillSiblings } from "@/lib/siblings";
 import { pageFrom, pageWindow, totalOf } from "@/lib/paginate";
 import { getT } from "@/lib/i18n";
+import RecoveredMark from "@/components/Recovered";
 
 const STATUS_TONE: Record<string, string> = {
   active: "ok", inactive: "mute", graduated: "info", transferred: "mute", dropped: "bad", suspended: "warn",
@@ -186,6 +187,7 @@ export default async function StudentsPage({
                         <span className="font-medium">
                           {fullName(r)}
                           <FlagMark status={r.flag_status} urgency={r.flag_urgency} raisedOn={r.flag_on} />
+                          <RecoveredMark id={r.id} />
                           <SiblingMark count={r.sibling_count} names={r.sibling_names} />
                           <TransportMark mode={r.transport_mode} />
                         </span>

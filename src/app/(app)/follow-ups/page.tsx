@@ -12,6 +12,7 @@ import Pager from "@/components/Pager";
 import { pageFrom, pageWindow, totalOf } from "@/lib/paginate";
 import { one } from "@/lib/db";
 import { getT } from "@/lib/i18n";
+import RecoveredMark from "@/components/Recovered";
 
 export default async function FollowUpsPage({
   searchParams,
@@ -143,7 +144,7 @@ export default async function FollowUpsPage({
                         <div className="flex items-center gap-2.5">
                           <Avatar name={fullName(r)} size={30} />
                           <div className="min-w-0">
-                            <div className="truncate font-medium">{fullName(r)}</div>
+                            <div className="truncate font-medium">{fullName(r)}<RecoveredMark no={r.enrollment_no} /></div>
                             <div className="font-mono text-[11px] text-[var(--faint)]">{r.enrollment_no}</div>
                           </div>
                         </div>

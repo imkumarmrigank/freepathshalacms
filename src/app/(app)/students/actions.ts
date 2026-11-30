@@ -16,6 +16,28 @@ const str = (f: FormData, k: string) => {
   return v === "" ? null : v;
 };
 
+/**
+ * Writes a child's return into the reactivation log, so the "Recovered" mark
+ * can say what they had been. The suspended list writes its own row, with the
+ * centre and class they come back to; here both stay as they are.
+ */
+async function logReturn(
+  run: (sql: string, params: unknown[]) => Promise<unknown>,
+  studentId: number, fromStatus: string, userId: number, leftReason: string | null,
+) {
+  await run(
+    `INSERT INTO student_reactivations
+       (student_id, session_id, from_status, from_center_id, to_center_id,
+        from_class_id, to_class_id, reactivated_on, left_reason, reactivated_by)
+     SELECT s.id, e.session_id, $2, s.center_id, s.center_id,
+            e.class_level_id, e.class_level_id, $3::date, $4, $5
+       FROM students s
+       JOIN enrollments e ON e.student_id = s.id
+      WHERE s.id = $1
+      ORDER BY e.id DESC LIMIT 1`,
+    [studentId, fromStatus, today(), leftReason, userId]);
+}
+
 export async function createStudent(_prev: unknown, form: FormData) {
   const user = await requireUser();
   if (isTeaching(user.role))
@@ -176,6 +198,9 @@ export async function updateStudent(_prev: unknown, form: FormData) {
           AND session_id = (SELECT id FROM academic_sessions WHERE is_current
                              ORDER BY sequence DESC LIMIT 1)`,
       [id]);
+  }
+  if (status === "active" && existing.status !== "active") {
+    await logReturn(query, id, existing.status, user.uid, null);
   }
   // a child newly suspended is dated from today, with who did it
   if (status === "suspended" && existing.status !== "suspended") {
@@ -359,8 +384,8 @@ export async function reinstateStudent(_prev: unknown, form: FormData) {
 
   const id = Number(form.get("id"));
   const session = await currentSession();
-  const existing = await one<{ status: string }>(
-    "SELECT status FROM students WHERE id = $1", [id]);
+  const existing = await one<{ status: string; dropout_reason: string | null }>(
+    "SELECT status, dropout_reason FROM students WHERE id = $1", [id]);
   if (!existing) return { error: "Student not found." };
   if (existing.status !== "dropped") return { error: "This student is not marked dropped out." };
 
@@ -374,6 +399,7 @@ export async function reinstateStudent(_prev: unknown, form: FormData) {
         `UPDATE enrollments SET status = 'active'
           WHERE student_id = $1 AND session_id = $2 AND status = 'left'`,
         [id, session.id]);
+    await logReturn(c.query.bind(c), id, "dropped", user.uid, existing.dropout_reason);
   });
 
   revalidatePath(`/students/${id}`);

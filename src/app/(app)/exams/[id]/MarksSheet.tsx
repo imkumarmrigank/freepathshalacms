@@ -4,6 +4,7 @@ import { saveMarks } from "../actions";
 import { Avatar, Badge } from "@/components/ui";
 import { FormMessage, Submit } from "@/components/form";
 import { grade, percentage } from "@/lib/exam-meta";
+import RecoveredMark from "@/components/Recovered";
 
 export type MarkRow = {
   student_id: number; enrollment_no: string; first_name: string; last_name: string | null;
@@ -96,6 +97,7 @@ export default function MarksSheet({
                         <div className="min-w-0">
                           <div className="truncate font-medium">
                             {r.first_name} {r.last_name ?? ""}
+                            <RecoveredMark no={r.enrollment_no} />
                           </div>
                           <div className="font-mono text-[11px] text-[var(--faint)]">
                             {r.enrollment_no}

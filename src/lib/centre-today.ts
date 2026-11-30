@@ -141,6 +141,7 @@ export type AuditDetail = {
 /** One parent meeting, as the mentor recorded it. */
 export type MeetingDetail = {
   id: number;
+  student_id: number;
   student: string;
   class_name: string | null;
   mode: string | null;
@@ -165,6 +166,7 @@ export type MeetingDetail = {
 /** A child the mentor put up for counselling. */
 export type FlagDetail = {
   id: number;
+  student_id: number;
   student: string;
   class_name: string | null;
   reasons: string[] | null;
@@ -346,6 +348,7 @@ export async function centreDay(centerId: number, on: string) {
       // each parent meeting as the mentor recorded it, child by child
       query<Row & MeetingDetail>(
         `SELECT u.id AS user_id, u.name, u.role, i.id,
+                st.id AS student_id,
                 trim(st.first_name || ' ' || COALESCE(st.last_name, '')) AS student,
                 cl.name AS class_name, i.mode, i.parent_present, i.engagement,
                 i.confidence, i.attendance_pct, i.marks_pct, i.discussion, i.concerns,
@@ -362,6 +365,7 @@ export async function centreDay(centerId: number, on: string) {
           ORDER BY cl.sequence NULLS LAST, st.first_name`, [centerId, on]),
       query<Row & FlagDetail>(
         `SELECT u.id AS user_id, u.name, u.role, cf.id,
+                st.id AS student_id,
                 trim(st.first_name || ' ' || COALESCE(st.last_name, '')) AS student,
                 cl.name AS class_name, cf.reasons, cf.urgency, cf.note
            FROM counselling_flags cf
