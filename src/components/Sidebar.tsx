@@ -49,6 +49,7 @@ const MENU: Node[] = [
       { href: "/students", label: "All students", feature: "students" },
       { href: "/students/new", label: "New admission", when: canAdmitStudents },
       { href: "/manage/transfers", label: "Transfer students", roles: ["super_admin", "admin"] },
+      { href: "/manage/recovered", label: "Recovered students", roles: ["super_admin", "admin"] },
       { href: "/manage/suspended", label: "Suspended students", roles: ["super_admin", "admin"] },
       { href: "/manage/passed-out", label: "Passed out students", roles: ["super_admin", "admin"] },
       { href: "/progress-reports", label: "Progress reports", feature: "progressReports" },
@@ -283,7 +284,9 @@ function allowed(n: Node, role: Role, granted: Set<string>): boolean {
 
 /** A group is only worth showing if something inside it is. */
 function visible(n: Node, role: Role, granted: Set<string>): boolean {
-  if (!allowed(n, role, granted)) return false;
+  // a page switched on for this role keeps its section in view
+  const holdsGrant = isGroup(n) && leaves(n).some((l) => granted.has(l.href));
+  if (!holdsGrant && !allowed(n, role, granted)) return false;
   return isGroup(n) ? n.children.some((c) => visible(c, role, granted)) : true;
 }
 

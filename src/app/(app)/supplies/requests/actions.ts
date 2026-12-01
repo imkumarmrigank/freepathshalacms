@@ -4,6 +4,7 @@ import { today } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
 import { canManageHqStock, isGlobalRole } from "@/lib/roles";
 import { one, query, tx } from "@/lib/db";
+import { humanError } from "@/lib/human-error";
 
 const str = (f: FormData, k: string) => {
   const v = String(f.get(k) ?? "").trim();
@@ -93,7 +94,7 @@ export async function dispatchRequest(_prev: unknown, form: FormData) {
       );
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not dispatch." };
+    return { error: humanError(err, "Could not dispatch.") };
   }
 
   revalidatePath("/supplies/requests");

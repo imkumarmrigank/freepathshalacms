@@ -8,6 +8,7 @@ import { currentSession } from "@/lib/queries";
 import { isGlobalRole, isTeaching } from "@/lib/roles";
 import { isMonth, isSettableExamType, monthlySubjectsFor, promotionalSubjectsFor } from "@/lib/exam-meta";
 import { isCentreType } from "@/lib/centre-meta";
+import { humanError } from "@/lib/human-error";
 
 const str = (f: FormData, k: string) => {
   const v = String(f.get(k) ?? "").trim();
@@ -144,7 +145,7 @@ export async function createExam(_prev: unknown, form: FormData) {
     firstId = out.first;
     written = out.count;
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not create the test." };
+    return { error: humanError(err, "Could not create the test.") };
   }
 
   revalidatePath("/exams");
@@ -225,7 +226,7 @@ export async function updateExam(_prev: unknown, form: FormData) {
       return n;
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not save the test." };
+    return { error: humanError(err, "Could not save the test.") };
   }
 
   revalidatePath(`/exams/${examId}`);
@@ -306,7 +307,7 @@ export async function saveMarks(_prev: unknown, form: FormData) {
       }
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not save the marks." };
+    return { error: humanError(err, "Could not save the marks.") };
   }
 
   if (saved === 0) return { error: "Nothing was saved — the roster no longer matches this class." };
@@ -377,7 +378,7 @@ export async function createMonthlyExams(_prev: unknown, form: FormData) {
       }
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not create the exams." };
+    return { error: humanError(err, "Could not create the exams.") };
   }
 
   revalidatePath("/exams");
@@ -430,7 +431,7 @@ export async function createPromotionalExams(_prev: unknown, form: FormData) {
       }
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not create the exams." };
+    return { error: humanError(err, "Could not create the exams.") };
   }
 
   revalidatePath("/exams");

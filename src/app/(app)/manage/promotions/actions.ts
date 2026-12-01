@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { tx } from "@/lib/db";
 import { decideFor, resultsForSession } from "@/lib/promotion";
+import { humanError } from "@/lib/human-error";
 
 export type PromotionResult = {
   error?: string;
@@ -157,6 +158,6 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
       ...result,
     };
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Promotion failed." };
+    return { error: humanError(err, "Promotion failed.") };
   }
 }

@@ -10,8 +10,9 @@ import { outOfFive } from "./audit-meta";
 
 export type ReportColumn = { key: string; label: string; width?: number; numeric?: boolean };
 export type ReportRow = Record<string, string | number | null>;
-import { recoveries } from "./recovered";
+import { recoveries, recoveryByNo } from "./recovered";
 import { recoveryCell } from "./recovery-label";
+import { listRecovered, wasLabel } from "./recovered-list";
 
 export type ReportResult = {
   title: string;
@@ -37,8 +38,10 @@ export type ReportParams = {
   month?: string | null;
   /** suspended / inactive / dropped / null (= all three) */
   offStatus?: string | null;
-  /** suspended / graduated / null (= both): what a reactivated child had been */
+  /** what a reactivated or recovered child had been; null = any */
   wasStatus?: string | null;
+  /** name, enrolment number, father or phone: the recovered list's search box */
+  q?: string | null;
 };
 
 const COUNTED = "('present','late','half_day')";   // counts towards attendance
@@ -91,6 +94,7 @@ export async function runReport(
     case "suspended-students":           return offRoll(scoped, "suspended");
     case "passed-out-students":          return offRoll(scoped, "graduated");
     case "student-reactivations":        return reactivations(scoped, period);
+    case "recovered-students":           return recoveredStudents(scoped, period);
     case "student-attendance-summary":   return studentAttendanceSummary(scoped, period);
     case "student-attendance-trend":     return studentAttendanceTrend(scoped, period);
     case "staff-attendance-trend":       return staffAttendanceTrend(scoped, period);
@@ -146,7 +150,7 @@ export async function runReport(
  */
 async function withRecovered(result: ReportResult): Promise<ReportResult> {
   const at = result.columns.findIndex((c) => c.key === "student");
-  if (at < 0) return result;
+  if (at < 0 || result.title === "Recovered students") return result;
   const back = await recoveries();
   const columns = [...result.columns];
   columns.splice(at + 1, 0, { key: "recovered", label: "Recovered", width: 34 });
@@ -154,7 +158,7 @@ async function withRecovered(result: ReportResult): Promise<ReportResult> {
     ...result,
     columns,
     rows: result.rows.map((r) => ({
-      ...r, recovered: recoveryCell(back.byNo[String(r.enrollment_no ?? "")]),
+      ...r, recovered: recoveryCell(recoveryByNo(back, String(r.enrollment_no ?? ""))),
     })),
   };
 }
@@ -2077,7 +2081,7 @@ async function reactivations(p: ReportParams, period: string): Promise<ReportRes
     where = ` AND (r.from_center_id = $${params.length} OR r.to_center_id = $${params.length})`;
   }
   if (p.classId) { params.push(p.classId); where += ` AND r.to_class_id = $${params.length}`; }
-  if (p.wasStatus === "suspended" || p.wasStatus === "graduated") {
+  if (p.wasStatus && p.wasStatus !== "unrecorded") {
     params.push(p.wasStatus);
     where += ` AND r.from_status = $${params.length}`;
   }
@@ -2125,6 +2129,35 @@ async function reactivations(p: ReportParams, period: string): Promise<ReportRes
       from_centre: r.from_centre ?? "", to_centre: r.to_centre, from_class: r.from_class ?? "—",
       to_class: r.to_class, left_reason: r.left_reason ?? "", note: r.note ?? "",
       by_name: r.by_name ?? "", current_status: titleCase(r.current_status),
+    })),
+  };
+}
+
+async function recoveredStudents(p: ReportParams, period: string): Promise<ReportResult> {
+  const rows = await listRecovered({
+    from: p.from, to: p.to, centerId: p.centerId, classId: p.classId, was: p.wasStatus, q: p.q,
+  });
+  return {
+    title: "Recovered students",
+    subtitle: `${period} · ${rows.length} student${rows.length === 1 ? "" : "s"}`,
+    columns: [
+      { key: "recovered_on", label: "Recovered on", width: 13 },
+      { key: "student", label: "Student", width: 24 },
+      { key: "enrollment_no", label: "Enrolment No", width: 14 },
+      { key: "center_name", label: "Centre", width: 16 },
+      { key: "class_name", label: "Class", width: 10 },
+      { key: "was_label", label: "Was", width: 13 },
+      { key: "father_name", label: "Father", width: 20 },
+      { key: "phone", label: "Phone", width: 13 },
+      { key: "left_reason", label: "Why they had left", width: 34 },
+      { key: "note", label: "Note", width: 28 },
+      { key: "by_name", label: "Brought back by", width: 18 },
+    ],
+    rows: rows.map((r) => ({
+      recovered_on: r.recovered_on ?? "", student: r.student, enrollment_no: r.enrollment_no,
+      center_name: r.center_name, class_name: r.class_name ?? "—", was_label: wasLabel(r.was),
+      father_name: r.father_name ?? "", phone: r.phone ?? "", left_reason: r.left_reason ?? "",
+      note: r.note ?? "", by_name: r.by_name ?? "",
     })),
   };
 }

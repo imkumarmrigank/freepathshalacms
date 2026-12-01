@@ -10,6 +10,7 @@ import { isGlobalRole, isTeaching, canMarkDropout, canChangeSection } from "@/li
 import { isDropoutReason } from "@/lib/dropout-meta";
 import { isSection } from "@/lib/sections";
 import { RECOMMENDERS, PTM_RECOMMENDER } from "@/lib/promotion-meta";
+import { humanError } from "@/lib/human-error";
 
 const str = (f: FormData, k: string) => {
   const v = String(f.get(k) ?? "").trim();
@@ -86,7 +87,7 @@ export async function createStudent(_prev: unknown, form: FormData) {
       return { studentId: s.id, enrollmentNo: no };
     }));
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not save the student." };
+    return { error: humanError(err, "Could not save the student.") };
   }
 
   revalidatePath("/students");
@@ -176,6 +177,12 @@ export async function updateStudent(_prev: unknown, form: FormData) {
     ["guardian_income", money("guardian_income")],
     ["transport_mode", str(form, "transport_mode") || null],
   ];
+  // Only the photographs the form actually sent: a page left open from before
+  // they were on it must not wipe the ones on record.
+  for (const col of ["photo_media_id", "father_photo_media_id",
+                     "mother_photo_media_id", "guardian_photo_media_id"]) {
+    if (form.has(col)) extra.push([col, media(col)]);
+  }
   for (const [col, val] of extra) {
     values.push(val);
     sets.push(`${col}=$${values.length}`);

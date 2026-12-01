@@ -5,6 +5,7 @@ import { requireRole, requireUser, canTouchCenter } from "@/lib/auth";
 import { canManageHqStock, isTeaching } from "@/lib/roles";
 import { one, query, tx } from "@/lib/db";
 import { currentSession } from "@/lib/queries";
+import { humanError } from "@/lib/human-error";
 
 const str = (f: FormData, k: string) => {
   const v = String(f.get(k) ?? "").trim();
@@ -23,7 +24,7 @@ export async function saveItem(_prev: unknown, form: FormData) {
       [name, String(form.get("category") ?? "stationery"), str(form, "unit") ?? "piece"],
     );
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not save the item." };
+    return { error: humanError(err, "Could not save the item.") };
   }
   revalidatePath("/supplies");
   return { ok: `${name} saved.` };
@@ -102,7 +103,7 @@ export async function recordReceipt(_prev: unknown, form: FormData) {
       );
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not record the dispatch." };
+    return { error: humanError(err, "Could not record the dispatch.") };
   }
 
   revalidatePath("/supplies");
@@ -163,7 +164,7 @@ export async function issueToStudent(_prev: unknown, form: FormData) {
       );
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not record the issue." };
+    return { error: humanError(err, "Could not record the issue.") };
   }
 
   revalidatePath("/supplies");
@@ -245,7 +246,7 @@ export async function bulkIssueToStudents(_prev: unknown, form: FormData) {
       }
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not record the distribution." };
+    return { error: humanError(err, "Could not record the distribution.") };
   }
 
   revalidatePath("/supplies");

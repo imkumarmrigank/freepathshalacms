@@ -23,6 +23,17 @@ export async function overridesForRole(role: Role): Promise<RoleOverrides> {
   }
 }
 
+/**
+ * Whether this person may open Centre today: the office by default, and any
+ * role the super admin has switched it on for under Menu access. The page and
+ * its detail panel both ask here, so the menu never offers a page that then
+ * turns the reader away.
+ */
+export async function canSeeCentreToday(role: Role): Promise<boolean> {
+  if (role === "super_admin" || role === "admin") return true;
+  return (await overridesForRole(role)).granted.has("/centre-today");
+}
+
 /** For the management UI: keys marked hidden and keys marked granted. */
 export async function overrideArraysForRole(
   role: Role,

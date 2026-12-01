@@ -1,47 +1,23 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { toISODate } from "@/lib/format";
+import { monthRange, periodRange } from "@/lib/periods";
 import { useTransition, useState } from "react";
 import { REPORTS, REPORT_GROUPS, GROUP_BY, type ReportMeta } from "@/lib/report-meta";
 import { Card } from "@/components/ui";
 
 const PRESETS = [
+  { key: "today", label: "Today" },
   { key: "this-week", label: "This week" },
   { key: "last-week", label: "Last week" },
   { key: "this-month", label: "This month" },
   { key: "last-month", label: "Last month" },
 ];
 
-function presetRange(key: string) {
-  const now = new Date();
-  const iso = (d: Date) => toISODate(d);
-  const monday = (d: Date) => {
-    const x = new Date(d);
-    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-    return x;
-  };
-  switch (key) {
-    case "this-week": {
-      const s = monday(now);
-      const e = new Date(s); e.setDate(s.getDate() + 6);
-      return { from: iso(s), to: iso(e) };
-    }
-    case "last-week": {
-      const s = monday(now); s.setDate(s.getDate() - 7);
-      const e = new Date(s); e.setDate(s.getDate() + 6);
-      return { from: iso(s), to: iso(e) };
-    }
-    case "this-month":
-      return {
-        from: iso(new Date(now.getFullYear(), now.getMonth(), 1)),
-        to: iso(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
-      };
-    default:
-      return {
-        from: iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
-        to: iso(new Date(now.getFullYear(), now.getMonth(), 0)),
-      };
-  }
+/** The YYYY-MM the two dates cover exactly, or "" if they are not one whole month. */
+function wholeMonth(from?: string, to?: string) {
+  if (!from || !to) return "";
+  const r = monthRange(from.slice(0, 7));
+  return r.from === from && r.to === to ? from.slice(0, 7) : "";
 }
 
 /** Months from January 2025 to now, newest first, as YYYY-MM with a readable label. */
@@ -146,11 +122,17 @@ export default function ReportPicker({
               <div className="flex gap-1.5 pb-[1px]">
                 {PRESETS.map((p) => (
                   <button key={p.key} type="button" className="btn btn-ghost btn-sm h-[38px]"
-                    onClick={() => push(presetRange(p.key))}>
+                    onClick={() => push(periodRange(p.key))}>
                     {p.label}
                   </button>
                 ))}
               </div>
+              <label>
+                <span className="mb-1.5 block text-[13px] font-medium text-[var(--muted)]">Whole month</span>
+                <input className="input w-auto" type="month"
+                  value={wholeMonth(current.from, current.to)}
+                  onChange={(e) => e.target.value && push(monthRange(e.target.value))} />
+              </label>
             </>
           )}
 
@@ -250,9 +232,12 @@ export default function ReportPicker({
               <span className="mb-1.5 block text-[13px] font-medium text-[var(--muted)]">Was</span>
               <select className="select w-auto" value={current.wasStatus ?? ""}
                 onChange={(e) => push({ wasStatus: e.target.value })}>
-                <option value="">Suspended or passed out</option>
+                <option value="">Any status</option>
                 <option value="suspended">Suspended</option>
+                <option value="dropped">Dropped out</option>
+                <option value="inactive">Inactive</option>
                 <option value="graduated">Passed out</option>
+                {active?.key === "recovered-students" && <option value="unrecorded">Not recorded</option>}
               </select>
             </label>
           )}

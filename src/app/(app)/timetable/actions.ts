@@ -1,4 +1,5 @@
 "use server";
+import { humanError } from "@/lib/human-error";
 import { revalidatePath } from "next/cache";
 import { requireUser, canTouchCenter } from "@/lib/auth";
 import { one, query } from "@/lib/db";
@@ -68,7 +69,7 @@ export async function saveSlot(_prev: unknown, form: FormData) {
       return { error: "That teacher is already taking another class in this period." };
     if (msg.includes("timetable_slots_center_id_session_id_class_level_id_day_of_w"))
       return { error: "This class already has a subject in that period. Edit it instead." };
-    return { error: msg };
+    return { error: humanError(err, "Could not save the slot.") };
   }
 
   revalidatePath("/timetable");

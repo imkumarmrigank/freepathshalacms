@@ -5,8 +5,12 @@ import type { Recovery } from "./recovery-label";
 
 export type RecoveredIndex = {
   byId: Record<string, Recovery>;
-  byNo: Record<string, Recovery>;
+  /** enrolment number -> student id */
+  idByNo: Record<string, string>;
 };
+
+export const recoveryByNo = (index: RecoveredIndex, no: string) =>
+  index.byId[index.idByNo[no]] ?? null;
 
 /**
  * Every child who is active now but has been off the roll: marked inactive,
@@ -36,7 +40,10 @@ export const recoveries = cache(async (): Promise<RecoveredIndex> => {
 
   // oldest first, so the latest return is the one left in the map
   const last = new Map(log.map((l) => [Number(l.student_id), l]));
-  const index: RecoveredIndex = { byId: {}, byNo: {} };
+  // Each record appears once. The index is handed to the browser, and the same
+  // object under two keys is sent as a reference back into the page data, which
+  // left every form that refreshes the page stuck on "Saving…".
+  const index: RecoveredIndex = { byId: {}, idByNo: {} };
   for (const s of students) {
     const l = last.get(Number(s.id));
     const r: Recovery = {
@@ -44,7 +51,7 @@ export const recoveries = cache(async (): Promise<RecoveredIndex> => {
       from: l?.from_status ?? null,
     };
     index.byId[String(s.id)] = r;
-    index.byNo[s.enrollment_no] = r;
+    index.idByNo[s.enrollment_no] = String(s.id);
   }
   return index;
 });

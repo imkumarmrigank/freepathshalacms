@@ -6,6 +6,7 @@ import { SAME_DAY_ONLY } from "@/lib/attendance";
 import { today } from "@/lib/format";
 import { canMarkAttendance } from "@/lib/roles";
 import { isReasonFor, needsReason, reasonRequiredOn } from "@/lib/attendance-meta";
+import { humanError } from "@/lib/human-error";
 
 const VALID = new Set(["present", "absent", "late", "half_day", "leave", "holiday"]);
 
@@ -126,7 +127,7 @@ export async function saveAttendance(_prev: unknown, form: FormData) {
       }
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not save attendance." };
+    return { error: humanError(err, "Could not save attendance.") };
   }
 
   if (saved === 0) return { error: "Nothing was saved — the roster no longer matches this class." };

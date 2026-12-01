@@ -21,3 +21,15 @@ export function FormMessage({ state }: { state?: { error?: string; ok?: string }
     </div>
   );
 }
+
+/** The same, small enough to sit beside a button in a table row. */
+export function InlineResult({ state }: { state?: { error?: string | null; ok?: unknown } | null }) {
+  const bad = state?.error;
+  const good = typeof state?.ok === "string" ? state.ok : null;
+  if (!bad && !good) return null;
+  return (
+    <span role="status" className={`block basis-full text-[12px] ${bad ? "text-[#b91c1c]" : "text-[#15803d]"}`}>
+      {bad ?? good}
+    </span>
+  );
+}

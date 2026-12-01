@@ -1,4 +1,5 @@
 "use client";
+import { InlineResult } from "@/components/form";
 import { useActionState, useState } from "react";
 import { rescheduleMeeting } from "../actions";
 
@@ -28,10 +29,13 @@ export default function RescheduleMeetingForm({
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)}
-        className="text-[12.5px] text-[var(--brand)] hover:underline">
-        Reschedule
-      </button>
+      <div>
+        <button type="button" onClick={() => setOpen(true)}
+          className="text-[12.5px] text-[var(--brand)] hover:underline">
+          Reschedule
+        </button>
+        <InlineResult state={state} />
+      </div>
     );
   }
 

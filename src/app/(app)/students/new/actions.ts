@@ -9,6 +9,7 @@ import { currentSession } from "@/lib/queries";
 import { aadhaarMatches, linkSiblings } from "@/lib/siblings";
 import { isAadhaar, isEmail, isMobile } from "@/lib/admission-meta";
 import { canAdmitStudents } from "@/lib/roles";
+import { humanError } from "@/lib/human-error";
 
 /** The wizard's own shape. Kept loose so a half-filled draft is always storable. */
 export type AdmissionPayload = Record<string, unknown>;
@@ -261,7 +262,7 @@ export async function submitAdmission(
       return { error: "Two admissions were given the same enrolment number. Try saving again — the number is reissued on the next attempt." };
     if (msg.includes("uniq_students_center_admission_no"))
       return { error: "That admission number is already used at this centre." };
-    return { error: msg || "Could not save the admission." };
+    return { error: humanError(err, "Could not save the admission.") };
   }
 
   revalidatePath("/students");

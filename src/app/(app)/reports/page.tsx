@@ -10,6 +10,7 @@ import ReportPicker from "./ReportPicker";
 import Pager from "@/components/Pager";
 import { pageFrom, pageWindow } from "@/lib/paginate";
 import { isGlobalRole } from "@/lib/roles";
+import { humanError } from "@/lib/human-error";
 
 const PREVIEW_ROWS = 60;
 
@@ -49,7 +50,7 @@ export default async function ReportsPage({
   try {
     result = await runReport(reportKey, params, user);
   } catch (err) {
-    error = err instanceof Error ? err.message : "Could not run this report.";
+    error = humanError(err, "Could not run this report.");
   }
 
   const qs = new URLSearchParams({

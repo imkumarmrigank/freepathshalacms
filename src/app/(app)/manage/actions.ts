@@ -6,6 +6,7 @@ import { requireRole, requireUser, hashPassword, canTouchCenter } from "@/lib/au
 import { canCreateCentre, canCreateRole, canManageStaff, isGlobalRole, type Role, isTeaching, needsCentre } from "@/lib/roles";
 import { one, query } from "@/lib/db";
 import { GEOFENCE_DEFAULT_M, GEOFENCE_MAX_M, GEOFENCE_MIN_M } from "@/lib/geo";
+import { humanError } from "@/lib/human-error";
 
 const str = (f: FormData, k: string) => {
   const v = String(f.get(k) ?? "").trim();
@@ -76,7 +77,8 @@ export async function saveCenter(_prev: unknown, form: FormData) {
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Could not save the centre.";
-    return { error: msg.includes("centers_code_key") ? `Centre code ${code} is already in use.` : msg };
+    return { error: msg.includes("centers_code_key") ? `Centre code ${code} is already in use.`
+      : humanError(err, "Could not save the centre.") };
   }
   revalidatePath("/manage/centers");
   return { ok: id ? "Centre updated." : `Centre ${code} created.` };
@@ -161,7 +163,8 @@ export async function saveStaff(_prev: unknown, form: FormData) {
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Could not save.";
-    return { error: msg.includes("users_email_key") ? `${email} is already registered.` : msg };
+    return { error: msg.includes("users_email_key") ? `${email} is already registered.`
+      : humanError(err, "Could not save this person.") };
   }
   revalidatePath("/manage/staff");
   if (isTest) return { ok: id ? "Test login updated." : "Test login added." };
@@ -194,7 +197,8 @@ export async function saveSession(_prev: unknown, form: FormData) {
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Could not save the session.";
-    return { error: msg.includes("academic_sessions_name_key") ? `Session ${name} already exists.` : msg };
+    return { error: msg.includes("academic_sessions_name_key") ? `Session ${name} already exists.`
+      : humanError(err, "Could not save the session.") };
   }
   revalidatePath("/manage/sessions");
   return { ok: id ? "Session updated." : "Session created." };
@@ -235,7 +239,8 @@ export async function saveClass(_prev: unknown, form: FormData) {
     const msg = err instanceof Error ? err.message : "Could not save the class.";
     return { error: msg.includes("class_levels_sequence_key")
       ? `Order ${sequence} is already used by another class.`
-      : msg.includes("class_levels_name_key") ? `${name} already exists.` : msg };
+      : msg.includes("class_levels_name_key") ? `${name} already exists.`
+      : humanError(err, "Could not save the class.") };
   }
   revalidatePath("/manage/classes");
   return { ok: id ? "Class updated." : "Class added." };

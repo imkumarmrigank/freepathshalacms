@@ -21,7 +21,9 @@ export default function EnrollmentControls({
 
   return (
     <div className="mt-4 space-y-3 border-t border-[var(--border)] pt-4">
-      <FormMessage state={moveState ?? decState ?? upState} />
+      <FormMessage state={upState} />
+      <FormMessage state={moveState} />
+      <FormMessage state={decState} />
 
       {nextClassName && (
         <form action={upAction} className="rounded-[10px] bg-[#fafaff] p-3">

@@ -1,4 +1,5 @@
 "use client";
+import { InlineResult } from "@/components/form";
 import { useActionState } from "react";
 import { closeFollowUp } from "../ptm/actions";
 import { useT } from "@/components/LocaleProvider";
@@ -31,7 +32,7 @@ export default function QuickClose({ id, status }: { id: number; status: string 
           {t("Reopen")}
         </button>
       )}
-      {state?.error && <span className="text-[12px] text-[var(--bad)]">{state.error}</span>}
+      <InlineResult state={state} />
     </form>
   );
 }

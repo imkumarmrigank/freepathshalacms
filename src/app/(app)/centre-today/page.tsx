@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { fmtDate, today } from "@/lib/format";
 import { centreCards } from "@/lib/centre-today";
+import { canSeeCentreToday } from "@/lib/menu-overrides";
 import { getT } from "@/lib/i18n";
 import DatePick from "./DatePick";
 import CentreCards from "./CentreCards";
@@ -21,7 +22,7 @@ export default async function CentreTodayPage({
   searchParams,
 }: { searchParams: Promise<{ on?: string }> }) {
   const user = await requireUser();
-  if (user.role !== "super_admin" && user.role !== "admin") redirect("/dashboard?denied=1");
+  if (!await canSeeCentreToday(user.role)) redirect("/dashboard?denied=1");
 
   const sp = await searchParams;
   const now = today();

@@ -89,6 +89,17 @@ export const REPORTS: ReportMeta[] = [
     roles: ["super_admin", "admin"],
   },
   {
+    key: "recovered-students",
+    label: "Recovered students",
+    group: "Students",
+    description:
+      "Every child who is back on the roll after being inactive, suspended, dropped or passed out: "
+      + "when they came back, what they had been, their centre and class, and who brought them back. "
+      + "The dates are the day they came back.",
+    filters: ["dates", "center", "class", "wasStatus"],
+    roles: ["super_admin", "admin"],
+  },
+  {
     key: "student-reactivations",
     label: "Reactivated students",
     group: "Students",

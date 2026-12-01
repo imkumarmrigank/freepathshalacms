@@ -4,6 +4,7 @@ import { updateStudent } from "../actions";
 import { Field } from "@/components/ui";
 import { FormMessage, Submit } from "@/components/form";
 import DocUpload from "../new/DocUpload";
+import PhotoUpload from "../new/PhotoUpload";
 import {
   BLOOD_GROUPS, CATEGORIES, COUNTRIES, GUARDIAN_KINDS, NATIONALITIES,
   OCCUPATIONS, QUALIFICATIONS, RELIGIONS, STATES,
@@ -57,6 +58,10 @@ export default function EditStudent({ s, readOnly, canDrop }:
     father_aadhaar_media_id: s.father_aadhaar_media_id ?? null,
     mother_aadhaar_media_id: s.mother_aadhaar_media_id ?? null,
     guardian_aadhaar_media_id: s.guardian_aadhaar_media_id ?? null,
+    photo_media_id: s.photo_media_id ?? null,
+    father_photo_media_id: s.father_photo_media_id ?? null,
+    mother_photo_media_id: s.mother_photo_media_id ?? null,
+    guardian_photo_media_id: s.guardian_photo_media_id ?? null,
   });
   const setDoc = (k: string, v: number | null) => setMedia((m) => ({ ...m, [k]: v }));
 
@@ -69,6 +74,10 @@ export default function EditStudent({ s, readOnly, canDrop }:
       <fieldset disabled={readOnly} className="contents">
 
         <Group title={t("Student")}>
+          <div className="sm:col-span-2">
+            <PhotoUpload label={t("Student photo")} value={media.photo_media_id}
+              onChange={(v) => setDoc("photo_media_id", v)} />
+          </div>
           <Field label={t("First name")}>
             <input className="input" name="first_name" defaultValue={s.first_name} required />
           </Field>
@@ -176,6 +185,10 @@ export default function EditStudent({ s, readOnly, canDrop }:
           const f = (suffix: string) => d((s as unknown as Record<string, unknown>)[`${k}_${suffix}`]);
           return (
             <Group key={k} title={t(g.label)}>
+              <div className="sm:col-span-2">
+                <PhotoUpload label={t("Photo")} value={media[`${k}_photo_media_id`]}
+                  onChange={(v) => setDoc(`${k}_photo_media_id`, v)} />
+              </div>
               <Field label={t("Name")}>
                 <input className="input" name={`${k}_name`} defaultValue={f("name")} />
               </Field>

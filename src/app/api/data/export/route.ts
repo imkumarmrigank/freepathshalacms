@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { currentSession } from "@/lib/queries";
 import { SIBLING_STUB, SIBLING_JOIN, fillAllSiblings } from "@/lib/siblings";
-import { recoveries } from "@/lib/recovered";
+import { recoveries, recoveryByNo } from "@/lib/recovered";
 import { recoveryCell } from "@/lib/recovery-label";
 
 export const dynamic = "force-dynamic";
@@ -88,7 +88,7 @@ export async function GET(req: Request) {
     lines = [header, ...rows.map((r) => row([
       r.period_start, r.center_code, r.center_name, r.class_name, r.session_name,
       r.enrollment_no, r.student, r.sibling_names, r.gender, r.admission_date, r.source, r.status,
-      recoveryCell(back.byNo[r.enrollment_no ?? ""]),
+      recoveryCell(recoveryByNo(back, r.enrollment_no ?? "")),
     ]))];
   } else if (tab === "students") {
     const params: unknown[] = [];
@@ -145,7 +145,7 @@ export async function GET(req: Request) {
       r.father_name, r.mother_name, r.primary_phone, r.alt_phone, r.whatsapp_number,
       r.address, r.city, r.state, r.pincode, r.religion,
       r.category, r.blood_group, r.aadhaar_number, r.admission_date, r.source, r.status,
-      recoveryCell(back.byNo[r.enrollment_no ?? ""]),
+      recoveryCell(recoveryByNo(back, r.enrollment_no ?? "")),
     ]))];
   } else {
     // staff

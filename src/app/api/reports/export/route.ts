@@ -6,6 +6,7 @@ import { can } from "@/lib/roles";
 import { runReport, type ReportParams } from "@/lib/reports";
 import { currentSession } from "@/lib/queries";
 import { reportByKey } from "@/lib/report-meta";
+import { humanError } from "@/lib/human-error";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,7 @@ export async function GET(req: Request) {
     groupBy: url.searchParams.get("groupBy") || null,
     offStatus: url.searchParams.get("offStatus") || null,
     wasStatus: url.searchParams.get("wasStatus") || null,
+    q: url.searchParams.get("q") || null,
     month: /^[0-9]{4}-[0-9]{2}$/.test(url.searchParams.get("month") ?? "") ? url.searchParams.get("month") : null,
   };
 
@@ -46,7 +48,7 @@ export async function GET(req: Request) {
   try {
     result = await runReport(key, params, user);
   } catch (err) {
-    return new NextResponse(err instanceof Error ? err.message : "Report failed", { status: 400 });
+    return new NextResponse(humanError(err, "Could not create this report."), { status: 400 });
   }
 
   const stamp = today();

@@ -3,7 +3,7 @@ import { createContext, useContext } from "react";
 import { recoveryDetail } from "@/lib/recovery-label";
 import type { RecoveredIndex } from "@/lib/recovered";
 
-const Ctx = createContext<RecoveredIndex>({ byId: {}, byNo: {} });
+const Ctx = createContext<RecoveredIndex>({ byId: {}, idByNo: {} });
 
 export function RecoveredProvider({ value, children }:
   { value: RecoveredIndex; children: React.ReactNode }) {
@@ -17,8 +17,9 @@ export function RecoveredProvider({ value, children }:
  */
 export default function RecoveredMark({ id, no }:
   { id?: number | string | null; no?: string | null }) {
-  const { byId, byNo } = useContext(Ctx);
-  const r = id != null ? byId[String(id)] : no ? byNo[no] : undefined;
+  const { byId, idByNo } = useContext(Ctx);
+  const key = id != null ? String(id) : no ? idByNo[no] : undefined;
+  const r = key ? byId[key] : undefined;
   if (!r) return null;
   const detail = recoveryDetail(r);
   return (
