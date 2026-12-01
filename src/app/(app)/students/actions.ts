@@ -183,8 +183,15 @@ export async function updateStudent(_prev: unknown, form: FormData) {
   // Only the photographs the form actually sent: a page left open from before
   // they were on it must not wipe the ones on record.
   for (const col of ["photo_media_id", "father_photo_media_id",
-                     "mother_photo_media_id", "guardian_photo_media_id"]) {
+                     "mother_photo_media_id", "guardian_photo_media_id",
+                     "birth_certificate_media_id"]) {
     if (form.has(col)) extra.push([col, media(col)]);
+  }
+  if (form.has("birth_certificate_number")) {
+    const number = str(form, "birth_certificate_number");
+    if (number && number.length > 100)
+      return { error: "The birth certificate number can be at most 100 characters." };
+    extra.push(["birth_certificate_number", number]);
   }
   for (const [col, val] of extra) {
     values.push(val);

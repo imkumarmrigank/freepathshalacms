@@ -1105,6 +1105,8 @@ CREATE TABLE `students` (
   `father_aadhaar_media_id` BIGINT,
   `mother_aadhaar_media_id` BIGINT,
   `guardian_aadhaar_media_id` BIGINT,
+  `birth_certificate_number` VARCHAR(100),
+  `birth_certificate_media_id` BIGINT,
   `left_on` DATE,
   `left_reason` TEXT,
   `status_changed_by` BIGINT,

@@ -55,6 +55,7 @@ export default function EditStudent({ s, readOnly, canDrop }:
   const [state, action] = useActionState(updateStudent, null);
   const [media, setMedia] = useState<Record<string, number | null>>({
     aadhaar_media_id: s.aadhaar_media_id ?? null,
+    birth_certificate_media_id: s.birth_certificate_media_id ?? null,
     father_aadhaar_media_id: s.father_aadhaar_media_id ?? null,
     mother_aadhaar_media_id: s.mother_aadhaar_media_id ?? null,
     guardian_aadhaar_media_id: s.guardian_aadhaar_media_id ?? null,
@@ -124,6 +125,13 @@ export default function EditStudent({ s, readOnly, canDrop }:
           </Field>
           <DocUpload label={t("Aadhaar card")} value={media.aadhaar_media_id}
             onChange={(v) => setDoc("aadhaar_media_id", v)} />
+          <Field label={t("Birth certificate number")}>
+            <input className="input" name="birth_certificate_number" maxLength={100}
+              defaultValue={d(s.birth_certificate_number)} />
+          </Field>
+          <DocUpload label={t("Birth certificate")} hint={t("A photo or scan (JPEG, PNG, WebP or PDF, up to 3 MB)")}
+            value={media.birth_certificate_media_id}
+            onChange={(v) => setDoc("birth_certificate_media_id", v)} />
           <Field label={t("Has a disability")}>
             <select className="select" name="has_disability"
               defaultValue={s.has_disability ? "yes" : s.has_disability === false ? "no" : ""}>

@@ -19,6 +19,7 @@ import { LocaleProvider } from "@/components/LocaleProvider";
 import LanguageToggle from "@/components/LanguageToggle";
 import { RecoveredProvider } from "@/components/Recovered";
 import { recoveries } from "@/lib/recovered";
+import ImageZoom from "@/components/ImageZoom";
 
 async function logout() {
   "use server";
@@ -150,6 +151,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* messages ride along on every page rather than living in a menu */}
       <Live after={since} />
       <ChatBubble unread={unread} />
+      <ImageZoom />
       <BirthdayToast kids={birthdayKids} />
     </div>
     </RecoveredProvider>

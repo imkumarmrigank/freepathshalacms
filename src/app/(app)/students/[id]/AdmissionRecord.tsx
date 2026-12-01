@@ -87,6 +87,7 @@ export default function AdmissionRecord({ s }: { s: Student }) {
           ["Medium", s.medium],
           ["Aadhaar", s.aadhaar_number ? maskAadhaar(s.aadhaar_number) : null],
           ["APAAR ID", s.apaar_id],
+          ["Birth certificate no.", s.birth_certificate_number],
           ["Disability", yesNo(s.has_disability)],
           ["Disability details", s.disability_details],
         ]}

@@ -26,6 +26,19 @@ async function shrink(file: File, max = 1600): Promise<Blob> {
     canvas.toBlob((blob) => resolve(blob ?? file), "image/jpeg", 0.9));
 }
 
+/** A small picture of the document, so it can be checked and zoomed in place. */
+function Preview({ id, label }: { id: number; label: string }) {
+  const [notAPicture, setNotAPicture] = useState(false);
+  if (notAPicture)
+    return <p className="mb-2 text-[12px] text-[var(--muted)]">PDF document. Use “View uploaded file” to open and zoom it.</p>;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/api/media/${id}`} alt={label} onError={() => setNotAPicture(true)}
+      ref={(el) => { if (el?.complete && el.naturalWidth === 0) setNotAPicture(true); }}
+      className="mb-2 h-[110px] w-auto max-w-full rounded-[8px] border border-[var(--border)] bg-[#fafaff] object-contain" />
+  );
+}
+
 export default function DocUpload({
   label, hint, value, onChange,
 }: {
@@ -60,6 +73,8 @@ export default function DocUpload({
   return (
     <div className="field">
       <span>{label}</span>
+      {/* a new element for each upload, so one PDF does not hide the next picture */}
+      {value && <Preview key={value} id={value} label={label} />}
       <div className="flex flex-wrap items-center gap-2">
         <input ref={input} type="file"
           accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -73,7 +88,7 @@ export default function DocUpload({
           <>
             <a href={`/api/media/${value}`} target="_blank" rel="noreferrer"
               className="text-[13px] text-[var(--brand)] hover:underline">
-              View uploaded card
+              View uploaded file
             </a>
             <button type="button" className="btn btn-ghost btn-sm"
               onClick={() => onChange(null)}>Remove</button>

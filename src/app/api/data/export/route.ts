@@ -115,7 +115,7 @@ export async function GET(req: Request) {
               CASE WHEN s.dob IS NOT NULL THEN date_part('year', age(s.dob))::int::text END AS age,
               s.father_name, s.mother_name, s.primary_phone, s.alt_phone,
               s.whatsapp_number, s.address, s.city, s.state, s.pincode,
-              s.religion, s.category, s.blood_group, s.aadhaar_number,
+              s.religion, s.category, s.blood_group, s.aadhaar_number, s.birth_certificate_number,
               s.admission_date::text AS admission_date, e.source, s.status,
               ${SIBLING_STUB}
          FROM students s
@@ -137,14 +137,14 @@ export async function GET(req: Request) {
       "Centre Code", "Centre", "Gender", "DOB", "Age",
       "Father", "Mother", "Phone", "Alt Phone", "WhatsApp",
       "Address", "City", "State", "Pincode", "Religion",
-      "Category", "Blood Group", "Aadhaar", "Admitted", "Source", "Status", "Recovered",
+      "Category", "Blood Group", "Aadhaar", "Birth Certificate No", "Admitted", "Source", "Status", "Recovered",
     ]);
     lines = [header, ...rows.map((r) => row([
       r.enrollment_no, r.student, r.sibling_names, r.class_name, r.section, r.roll_no,
       r.center_code, r.center_name, r.gender, r.dob, r.age,
       r.father_name, r.mother_name, r.primary_phone, r.alt_phone, r.whatsapp_number,
       r.address, r.city, r.state, r.pincode, r.religion,
-      r.category, r.blood_group, r.aadhaar_number, r.admission_date, r.source, r.status,
+      r.category, r.blood_group, r.aadhaar_number, r.birth_certificate_number, r.admission_date, r.source, r.status,
       recoveryCell(recoveryByNo(back, r.enrollment_no ?? "")),
     ]))];
   } else {

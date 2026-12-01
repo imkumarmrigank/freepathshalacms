@@ -129,7 +129,7 @@ export default async function DataExplorerPage({
               CASE WHEN s.dob IS NOT NULL THEN date_part('year', age(s.dob))::int::text END AS age,
               s.father_name, s.mother_name, s.primary_phone, s.alt_phone,
               s.whatsapp_number, s.address, s.city, s.state, s.pincode,
-              s.religion, s.category, s.blood_group, s.aadhaar_number,
+              s.religion, s.category, s.blood_group, s.aadhaar_number, s.birth_certificate_number,
               s.admission_date::text AS admission_date, e.source, s.status,
               ${SIBLING_STUB}
          FROM students s
@@ -275,7 +275,7 @@ export default async function DataExplorerPage({
                     <th>Father</th><th>Mother</th><th>Phone</th><th>Alt Phone</th>
                     <th>WhatsApp</th><th>Address</th><th>City</th><th>State</th>
                     <th>Pincode</th><th>Religion</th><th>Category</th><th>Blood</th>
-                    <th>Aadhaar</th><th>Admitted</th><th>Source</th><th>Status</th>
+                    <th>Aadhaar</th><th>Birth Cert. No</th><th>Admitted</th><th>Source</th><th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -308,6 +308,7 @@ export default async function DataExplorerPage({
                       <td>{r.category}</td>
                       <td>{r.blood_group}</td>
                       <td className="font-mono text-[11px]">{r.aadhaar_number}</td>
+                      <td className="font-mono text-[11px]">{r.birth_certificate_number}</td>
                       <td className="whitespace-nowrap">{r.admission_date ? fmtDate(r.admission_date) : "—"}</td>
                       <td className="capitalize">{r.source}</td>
                       <td className="capitalize">{r.status}</td>

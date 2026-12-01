@@ -150,6 +150,7 @@ ALTER TABLE `student_transfers` ADD CONSTRAINT `student_transfers_to_center_id_f
 ALTER TABLE `student_transfers` ADD CONSTRAINT `student_transfers_to_class_id_fkey` FOREIGN KEY (`to_class_id`) REFERENCES `class_levels` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION;
 ALTER TABLE `student_transfers` ADD CONSTRAINT `student_transfers_transferred_by_fkey` FOREIGN KEY (`transferred_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE NO ACTION;
 ALTER TABLE `students` ADD CONSTRAINT `students_aadhaar_media_id_fkey` FOREIGN KEY (`aadhaar_media_id`) REFERENCES `media` (`id`) ON DELETE SET NULL ON UPDATE NO ACTION;
+ALTER TABLE `students` ADD CONSTRAINT `students_birth_certificate_media_id_fkey` FOREIGN KEY (`birth_certificate_media_id`) REFERENCES `media` (`id`) ON DELETE SET NULL ON UPDATE NO ACTION;
 ALTER TABLE `students` ADD CONSTRAINT `students_center_id_fkey` FOREIGN KEY (`center_id`) REFERENCES `centers` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION;
 ALTER TABLE `students` ADD CONSTRAINT `students_created_by_fkey` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION;
 ALTER TABLE `students` ADD CONSTRAINT `students_dropout_marked_by_fkey` FOREIGN KEY (`dropout_marked_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE NO ACTION;

@@ -583,6 +583,13 @@ export default function AdmissionWizard({
               hint="A photo or scan of the child's own Aadhaar, if the family has it"
               value={(data.aadhaar_media_id as number) ?? null}
               onChange={(id) => set("aadhaar_media_id", id)} />
+            <Text label="Birth Certificate Number" name="birth_certificate_number" maxLength={100}
+              value={v("birth_certificate_number")} placeholder="Enter birth certificate number"
+              onChange={(x) => set("birth_certificate_number", x)} />
+            <DocUpload label="Birth Certificate"
+              hint="A photo or scan of the child's birth certificate"
+              value={(data.birth_certificate_media_id as number) ?? null}
+              onChange={(id) => set("birth_certificate_media_id", id)} />
           </Card>
         </>
       )}
@@ -661,6 +668,9 @@ export default function AdmissionWizard({
             <SectionTitle title="Identification" />
             <dl>
               <ReviewRow label="APAAR ID" value={v("apaar_id")} />
+              <ReviewRow label="Birth Certificate Number" value={v("birth_certificate_number")} />
+              <ReviewRow label="Birth Certificate"
+                value={data.birth_certificate_media_id ? "Uploaded" : ""} />
               <ReviewRow label="Aadhaar Number"
                 value={v("aadhaar_number") ? maskAadhaar(v("aadhaar_number")) : ""} />
             </dl>
