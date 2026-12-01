@@ -1397,5 +1397,5 @@ CREATE TABLE `users` (
   UNIQUE KEY `users_email_key` (`email`),
   KEY `idx_users_center` (`center_id`),
   KEY `idx_users_real` (`role`),
-  CONSTRAINT `users_role_check` CHECK ((role IN ('super_admin', 'admin', 'mentor', 'center_manager', 'teacher', 'backup_teacher', 'auditor', 'sports_teacher', 'rider')))
+  CONSTRAINT `users_role_check` CHECK ((role IN ('super_admin', 'admin', 'mentor', 'center_manager', 'teacher', 'backup_teacher', 'auditor', 'sports_teacher', 'misc_teacher', 'store_manager', 'rider')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
