@@ -104,6 +104,8 @@ export async function updateStudent(_prev: unknown, form: FormData) {
   if (!canTouchCenter(user, existing.center_id))
     return { error: "This student belongs to another centre." };
 
+  if (!str(form, "first_name")) return { error: "The student's first name cannot be blank." };
+
   // dropping a child off the roll is an administrator's call, made on its own
   // control with a reason attached — never a quiet change of this dropdown
   const status = String(form.get("status") ?? "active");
@@ -162,7 +164,8 @@ export async function updateStudent(_prev: unknown, form: FormData) {
   const values: unknown[] = [id, ...cols.map((c) => str(form, c))];
   const sets = cols.map((c, i) => `${c}=$${i + 2}`);
   const extra: [string, unknown][] = [
-    ["has_disability", tri("has_disability")],
+    // the column cannot be empty: "Not recorded" is kept as no disability noted
+    ["has_disability", tri("has_disability") ?? false],
     ["status", status],
     ["aadhaar_number", digits("aadhaar_number")],
     ["aadhaar_media_id", media("aadhaar_media_id")],
