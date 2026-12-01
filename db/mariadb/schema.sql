@@ -227,7 +227,7 @@ CREATE TABLE `centers` (
   UNIQUE KEY `centers_code_key` (`code`),
   CONSTRAINT `centers_center_type_check` CHECK (((center_type IS NULL) OR (center_type IN ('park', 'school')))),
   CONSTRAINT `centers_default_section_m_e` CHECK ((default_section IN ('M', 'E'))),
-  CONSTRAINT `centers_geofence_radius_range` CHECK (((geofence_radius_m >= 20) AND (geofence_radius_m <= 70)))
+  CONSTRAINT `centers_geofence_radius_range` CHECK (((geofence_radius_m >= 20) AND (geofence_radius_m <= 100)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE `centre_feedback` (
