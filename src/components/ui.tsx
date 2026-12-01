@@ -46,7 +46,8 @@ export function Avatar({ name, size = 34, src }:
       // a plain <img>: the bytes come from our own /api/media route, already
       // shrunk on the way in, so there is nothing for the image optimiser to do
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={src} alt={name} width={size} height={size}
+      // lazy: a list of sixty children asks only for the faces scrolled into view
+      <img src={src} alt={name} width={size} height={size} loading="lazy" decoding="async"
         className="avatar-img" style={{ width: size, height: size }} />
     );
   }

@@ -31,6 +31,7 @@ type Row = {
   flag_status: string | null; flag_urgency: string | null; flag_on: string | null;
   sibling_count: number; sibling_names: string | null;
   transport_mode: string | null;
+  photo_media_id: number | null;
   total_rows: string;
 };
 
@@ -87,6 +88,7 @@ export default async function StudentsPage({
   const rows = await query<Row>(
     `SELECT count(*) OVER () AS total_rows,
             s.id, s.enrollment_no, s.first_name, s.last_name, s.status, s.admission_date, s.transport_mode,
+            s.photo_media_id,
             cl.name AS class_name, ce.name AS center_name, e.section, e.id AS enrollment_id,
             cf.status AS flag_status, cf.urgency AS flag_urgency, cf.raised_on AS flag_on,
             ${SIBLING_STUB},
@@ -183,7 +185,8 @@ export default async function StudentsPage({
                   <tr key={r.id}>
                     <td>
                       <Link href={`/students/${r.id}`} className="flex items-center gap-2.5 hover:text-[var(--brand)]">
-                        <Avatar name={fullName(r)} size={32} />
+                        <Avatar name={fullName(r)} size={32}
+                          src={r.photo_media_id ? `/api/media/${r.photo_media_id}` : null} />
                         <span className="font-medium">
                           {fullName(r)}
                           <FlagMark status={r.flag_status} urgency={r.flag_urgency} raisedOn={r.flag_on} />
