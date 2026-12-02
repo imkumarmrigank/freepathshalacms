@@ -4,7 +4,9 @@ import { requireFeature } from "@/lib/auth";
 import { centersForUser, currentSession, listClasses, listSessions } from "@/lib/queries";
 import { Alert, Card, Empty, PageHeader } from "@/components/ui";
 import { REPORTS } from "@/lib/report-meta";
-import { runReport, type ReportParams, type ReportResult } from "@/lib/reports";
+import { promotionFilter, runReport, type ReportParams, type ReportResult } from "@/lib/reports";
+import { promotionRows } from "@/lib/promotion-summary";
+import PromotionStudents from "@/components/PromotionStudents";
 import { IconDownload } from "@/components/icons";
 import ReportPicker from "./ReportPicker";
 import Pager from "@/components/Pager";
@@ -78,6 +80,9 @@ export default async function ReportsPage({
     ...(params.outcome ? { outcome: params.outcome } : {}),
     ...(params.basis ? { basis: params.basis } : {}),
   }).toString();
+
+  const children = reportKey === "promotion-report" && result
+    ? await promotionRows(promotionFilter(params)) : null;
 
   // The whole report is already in memory; the table shows it a page at a time.
   // Downloading still gives every row, since the export builds its own query.
@@ -169,6 +174,16 @@ export default async function ReportsPage({
               total={win.total} unit="row" />
           )}
         </Card>
+      )}
+
+      {/* the promotion report also opens into the children behind it; a result
+          exists only if this reader was allowed to run it */}
+      {result && children && (
+        <>
+          <h2 className="mb-2 mt-6 text-[15px] font-semibold">Students, centre by centre</h2>
+          <PromotionStudents key={qs} rows={children} sessionId={params.sessionId}
+            recorded={params.promoView === "recorded"} />
+        </>
       )}
     </>
   );

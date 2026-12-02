@@ -2,18 +2,9 @@ import "server-only";
 import { query, tx } from "./db";
 import { decideFor, resultsForSession } from "./promotion";
 
-export type Outcome = "promote" | "retain" | "graduate" | "hold";
-export type Basis = "result" | "no_result" | "manual";
+import { BASIS_LABEL, OUTCOME_LABEL, RECORDED_LABEL, type Basis, type Outcome } from "./promotion-labels";
 
-export const OUTCOME_LABEL: Record<Outcome, string> = {
-  promote: "Moving up", retain: "Repeating", graduate: "Graduating", hold: "On hold",
-};
-export const RECORDED_LABEL: Record<Outcome, string> = {
-  promote: "Promoted", retain: "Retained", graduate: "Graduated", hold: "On hold",
-};
-export const BASIS_LABEL: Record<Basis, string> = {
-  result: "Exam result", no_result: "No marks on record", manual: "Set by hand",
-};
+export { BASIS_LABEL, OUTCOME_LABEL, RECORDED_LABEL, type Basis, type Outcome };
 
 export type SummaryRow = {
   studentId: number; student: string; enrollmentNo: string;

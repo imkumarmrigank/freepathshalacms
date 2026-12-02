@@ -1,18 +1,15 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { listCenters, listClasses, listSessions } from "@/lib/queries";
-import { Badge, Card, Empty, PageHeader, StatCard } from "@/components/ui";
-import Pager from "@/components/Pager";
-import { pageFrom, pageWindow } from "@/lib/paginate";
-import { fmtDate } from "@/lib/format";
+import { Card, Empty, PageHeader, StatCard } from "@/components/ui";
+import PromotionStudents from "@/components/PromotionStudents";
 import {
-  BASIS_LABEL, byCentre, OUTCOME_LABEL, promotionRows, readFilter, RECORDED_LABEL, type Outcome,
+  BASIS_LABEL, byCentre, OUTCOME_LABEL, promotionRows, readFilter, RECORDED_LABEL,
 } from "@/lib/promotion-summary";
 
 export const metadata = { title: "Promotion summary · Pehchaan" };
 
 const PATH = "/manage/promotions/summary";
-const TONE: Record<Outcome, string> = { promote: "ok", retain: "warn", graduate: "info", hold: "mute" };
 
 export default async function PromotionSummaryPage({
   searchParams,
@@ -42,9 +39,6 @@ export default async function PromotionSummaryPage({
   const download = (what: "centres" | "students") =>
     `/api/promotions/export?${new URLSearchParams({ ...keep, what })}`;
 
-  const pg = pageFrom(sp, 50);
-  const shown = rows.slice(pg.offset, pg.offset + pg.size);
-  const win = pageWindow(pg, shown.length, rows.length);
   const filtered = Boolean(f.centerId || f.classId || f.section || f.outcome || f.basis || f.q || f.from || f.to);
 
   return (
@@ -161,49 +155,11 @@ export default async function PromotionSummaryPage({
       {rows.length > 0 && (
         <>
           <div className="mb-2 mt-6 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15px] font-semibold">Students</h2>
+            <h2 className="text-[15px] font-semibold">Students, centre by centre</h2>
             <a className="btn btn-ghost btn-sm" href={download("students")} download>↓ Download student list</a>
           </div>
-          <Card pad={false}>
-            <div className="overflow-x-auto">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Student</th><th>Centre</th><th>Class</th><th>Next class</th><th>Outcome</th><th>Decided by</th>
-                    <th>{recorded ? "Date" : "Marks / needed"}</th>{recorded && <th>By</th>}<th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((r, i) => (
-                    <tr key={`${r.studentId}-${i}`}>
-                      <td>
-                        <Link href={`/students/${r.studentId}`} className="font-medium hover:underline">{r.student}</Link>
-                        <div className="font-mono text-[11px] text-[var(--faint)]">{r.enrollmentNo}</div>
-                      </td>
-                      <td className="text-[var(--muted)]">{r.center}</td>
-                      <td className="whitespace-nowrap text-[var(--muted)]">{r.fromClass}{r.section ? ` · ${r.section}` : ""}</td>
-                      <td className="text-[var(--muted)]">{r.toClass ?? "—"}</td>
-                      <td><Badge tone={TONE[r.outcome]} dot={false}>{words[r.outcome]}</Badge></td>
-                      <td className="text-[13px] text-[var(--muted)]">
-                        {BASIS_LABEL[r.basis]}{r.reason && <div className="text-[12px]">{r.reason}</div>}
-                      </td>
-                      <td className="whitespace-nowrap tabular-nums">
-                        {recorded ? (r.movedOn ? fmtDate(r.movedOn) : "—")
-                          : r.obtained === null ? "—" : `${r.obtained} / ${r.passMark}`}
-                      </td>
-                      {recorded && <td className="text-[var(--muted)]">{r.movedBy ?? "—"}</td>}
-                      <td className="text-right">
-                        <Link href={`/students/${r.studentId}/report-card?session=${session.id}`} className="btn btn-ghost btn-sm">
-                          Marksheet
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pager page={pg.page} pages={win.pages} first={win.first} last={win.last} total={rows.length} unit="student" />
-          </Card>
+          {/* a new list for new filters, so nothing stays open from the last one */}
+          <PromotionStudents key={JSON.stringify(keep)} rows={rows} sessionId={session.id} recorded={recorded} />
         </>
       )}
     </>

@@ -2173,15 +2173,21 @@ async function recoveredStudents(p: ReportParams, period: string): Promise<Repor
   };
 }
 
-async function promotionReport(p: ReportParams, period: string): Promise<ReportResult> {
+/** The promotion report's choices as the summary page's filter, so both read the same children. */
+export function promotionFilter(p: ReportParams) {
   const recorded = p.promoView === "recorded";
-  const words = recorded ? RECORDED_LABEL : OUTCOME_LABEL;
-  const rows = await promotionRows(readFilter({
+  return readFilter({
     session: String(p.sessionId), view: recorded ? "recorded" : "preview",
     center: String(p.centerId ?? ""), class: String(p.classId ?? ""),
     section: p.section ?? "", outcome: p.outcome ?? "", basis: p.basis ?? "",
     from: recorded ? p.from : "", to: recorded ? p.to : "",
-  }, p.sessionId));
+  }, p.sessionId);
+}
+
+async function promotionReport(p: ReportParams, period: string): Promise<ReportResult> {
+  const recorded = p.promoView === "recorded";
+  const words = recorded ? RECORDED_LABEL : OUTCOME_LABEL;
+  const rows = await promotionRows(promotionFilter(p));
   const session = await one<{ name: string }>("SELECT name FROM academic_sessions WHERE id = $1", [p.sessionId]);
   const kind = recorded ? "Promoted so far" : "Preview, nobody moved";
   const subtitle = `${session?.name ?? ""} · ${kind}${recorded ? ` · ${period}` : ""} · `
