@@ -43,6 +43,8 @@ const MENU: Node[] = [
   { href: "/dashboard", label: "Dashboard", icon: IconGrid },
   { href: "/centre-today", label: "Centre today", icon: IconGrid,
     roles: ["super_admin", "admin"] },
+  // a mentor records parent meetings all day: one tap from anywhere
+  { href: "/ptm/meetings", label: "Record PTM", icon: IconUsers, roles: ["mentor"] },
 
   {
     label: "Students", icon: IconUsers, children: [
@@ -216,7 +218,7 @@ const DOCK: Record<Role, { href: string; label: string; icon: Icon }[]> = {
   mentor: [
     { href: "/dashboard", label: "Home", icon: IconGrid },
     { href: "/counselling", label: "Referrals", icon: IconAward },
-    { href: "/ptm", label: "PTM", icon: IconUsers },
+    { href: "/ptm/meetings", label: "Record PTM", icon: IconUsers },
     { href: "/follow-ups", label: "Follow-ups", icon: IconClock },
   ],
   admin: [

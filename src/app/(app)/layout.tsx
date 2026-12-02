@@ -9,7 +9,7 @@ import BirthdayToast from "@/components/BirthdayToast";
 import { latestMessageId, unreadTotal } from "@/lib/chat";
 import { Avatar } from "@/components/ui";
 import { IconLogout } from "@/components/icons";
-import { destroySession, getSession } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { ROLE_LABEL } from "@/lib/roles";
 import { overridesForRole } from "@/lib/menu-overrides";
@@ -20,12 +20,7 @@ import LanguageToggle from "@/components/LanguageToggle";
 import { RecoveredProvider } from "@/components/Recovered";
 import { recoveries } from "@/lib/recovered";
 import ImageZoom from "@/components/ImageZoom";
-
-async function logout() {
-  "use server";
-  await destroySession();
-  redirect("/login");
-}
+import NavProgress from "@/components/NavProgress";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getSession();
@@ -99,7 +94,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 {ROLE_LABEL[user.role]}{user.centerName ? ` · ${user.centerName}` : ""}
               </div>
             </div>
-            <form action={logout}>
+            <form action="/api/logout" method="post">
               <button className="rounded-md p-1.5 text-[var(--faint)] hover:bg-[#f1f1f8] hover:text-[var(--bad)]"
                 title={t("Sign out")} type="submit">
                 <IconLogout className="h-[17px] w-[17px]" />
@@ -116,7 +111,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             name={user.name}
             centerName={user.centerName ?? null}
             scopeLabel={scopeLabel}
-            logout={logout}
             hiddenHrefs={hiddenHrefs}
             grantedHrefs={grantedHrefs}
           />
@@ -152,6 +146,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Live after={since} />
       <ChatBubble unread={unread} />
       <ImageZoom />
+      <NavProgress />
       <BirthdayToast kids={birthdayKids} />
     </div>
     </RecoveredProvider>

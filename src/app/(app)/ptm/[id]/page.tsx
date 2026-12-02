@@ -34,7 +34,7 @@ export default async function InteractionPage({
     assignee: string | null;
     created_at: string; student_id: number; student_first: string; student_last: string | null;
     enrollment_no: string; class_name: string | null; center_name: string; mentor: string | null;
-    meeting_title: string | null;
+    meeting_title: string | null; meeting_id: number | null;
   }>(
     `SELECT i.*, s.first_name AS student_first, s.last_name AS student_last,
             s.enrollment_no, cl.name AS class_name, ce.name AS center_name,
@@ -57,7 +57,17 @@ export default async function InteractionPage({
 
   return (
     <>
-      {created && <div className="mb-5"><Alert kind="ok">{t("Interaction recorded.")}</Alert></div>}
+      {created && (
+        <div className="mb-5">
+          <Alert kind="ok">{t("Interaction recorded.")}</Alert>
+          {/* a PTM day is one family after another: straight on to the next */}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={row.meeting_id ? `/ptm/new?meeting=${row.meeting_id}` : "/ptm/new"}
+              className="btn btn-primary">{t("Record next parent")}</Link>
+            <Link href="/ptm/meetings" className="btn btn-ghost">{t("Scheduled PTMs")}</Link>
+          </div>
+        </div>
+      )}
 
       <PageHeader
         title={<>{name}<RecoveredMark id={row.student_id} /></>}

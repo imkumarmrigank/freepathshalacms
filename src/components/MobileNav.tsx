@@ -25,14 +25,12 @@ import LanguageToggle from "./LanguageToggle";
  * of the screen and the drawer ended up an invisible sliver.
  */
 export default function MobileNav({
-  role, name, centerName, scopeLabel, logout, hiddenHrefs = [], grantedHrefs = [],
+  role, name, centerName, scopeLabel, hiddenHrefs = [], grantedHrefs = [],
 }: {
   role: Role;
   name: string;
   centerName: string | null;
   scopeLabel: string;
-  /** The sign-out server action, handed down so the drawer can post it. */
-  logout: () => Promise<void>;
   hiddenHrefs?: string[];
   grantedHrefs?: string[];
   children?: ReactNode;
@@ -104,7 +102,7 @@ export default function MobileNav({
               <div className="px-3 pt-3"><LanguageToggle /></div>
             </div>
 
-            <form action={logout}
+            <form action="/api/logout" method="post"
               className="flex-none border-t border-[var(--border)] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
               <button type="submit"
                 className="flex w-full items-center justify-center gap-2 rounded-[10px] border border-[var(--border)] px-3 py-2.5 text-[14px] font-medium text-[var(--bad)] hover:bg-[var(--bad-soft)]">

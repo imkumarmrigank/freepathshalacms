@@ -631,6 +631,8 @@ const hi: Record<string, string> = {
   "APAAR ID": "अपार आईडी",
   "Aadhaar number": "आधार नंबर",
   "Aadhaar card": "आधार कार्ड",
+  "Record PTM": "पीटीएम दर्ज करें",
+  "Record next parent": "अगले अभिभावक को दर्ज करें",
   "Birth certificate number": "जन्म प्रमाणपत्र संख्या",
   "Birth certificate": "जन्म प्रमाणपत्र",
   "A photo or scan (JPEG, PNG, WebP or PDF, up to 3 MB)": "फ़ोटो या स्कैन (JPEG, PNG, WebP या PDF, 3 MB तक)",

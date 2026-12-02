@@ -29,6 +29,7 @@ function allowed(n: TreeNode, role: Role): boolean {
 const TREE: TreeNode[] = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/centre-today", label: "Centre today", roles: ["super_admin", "admin"] },
+  { href: "/ptm/meetings", label: "Record PTM", roles: ["mentor"] },
 
   {
     label: "Students", children: [
