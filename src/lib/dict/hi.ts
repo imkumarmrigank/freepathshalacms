@@ -631,6 +631,8 @@ const hi: Record<string, string> = {
   "APAAR ID": "अपार आईडी",
   "Aadhaar number": "आधार नंबर",
   "Aadhaar card": "आधार कार्ड",
+  "Run promotion": "अगली कक्षा में भेजें",
+  "Promotion summary": "प्रमोशन सारांश",
   "A new version is available": "नया संस्करण उपलब्ध है",
   "Please save any work you have open, then reload. You will stay signed in.": "कृपया अपना खुला काम सेव करें, फिर पेज रीलोड करें। आप साइन इन रहेंगे।",
   "Reload now": "अभी रीलोड करें",

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { listCenters, listSessions } from "@/lib/queries";
@@ -71,6 +72,7 @@ export default async function PromotionsPage() {
   return (
     <>
       <PageHeader title="Promotions"
+        right={<Link href="/manage/promotions/summary" className="btn btn-ghost">Centre-wise summary</Link>}
         subtitle="Move every student up a class when a new session begins" />
 
       {!next && (
