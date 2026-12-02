@@ -1,5 +1,5 @@
 import "server-only";
-import { query } from "./db";
+import { query, one } from "./db";
 import { groupByOf, reportByKey, type GroupBy } from "./report-meta";
 import { titleCase } from "./format";
 import type { SessionUser } from "./auth";
@@ -12,6 +12,9 @@ export type ReportColumn = { key: string; label: string; width?: number; numeric
 export type ReportRow = Record<string, string | number | null>;
 import { recoveries, recoveryByNo } from "./recovered";
 import { recoveryCell } from "./recovery-label";
+import {
+  BASIS_LABEL, byCentre, OUTCOME_LABEL, promotionRows, readFilter, RECORDED_LABEL, type CentreCount,
+} from "./promotion-summary";
 import { listRecovered, wasLabel } from "./recovered-list";
 
 export type ReportResult = {
@@ -42,6 +45,13 @@ export type ReportParams = {
   wasStatus?: string | null;
   /** name, enrolment number, father or phone: the recovered list's search box */
   q?: string | null;
+  /** promotion report: preview / recorded */
+  promoView?: string | null;
+  /** promotion report: centres / students */
+  promoShow?: string | null;
+  section?: string | null;
+  outcome?: string | null;
+  basis?: string | null;
 };
 
 const COUNTED = "('present','late','half_day')";   // counts towards attendance
@@ -95,6 +105,7 @@ export async function runReport(
     case "passed-out-students":          return offRoll(scoped, "graduated");
     case "student-reactivations":        return reactivations(scoped, period);
     case "recovered-students":           return recoveredStudents(scoped, period);
+    case "promotion-report":             return promotionReport(scoped, period);
     case "student-attendance-summary":   return studentAttendanceSummary(scoped, period);
     case "student-attendance-trend":     return studentAttendanceTrend(scoped, period);
     case "staff-attendance-trend":       return staffAttendanceTrend(scoped, period);
@@ -2158,6 +2169,72 @@ async function recoveredStudents(p: ReportParams, period: string): Promise<Repor
       center_name: r.center_name, class_name: r.class_name ?? "—", was_label: wasLabel(r.was),
       father_name: r.father_name ?? "", phone: r.phone ?? "", left_reason: r.left_reason ?? "",
       note: r.note ?? "", by_name: r.by_name ?? "",
+    })),
+  };
+}
+
+async function promotionReport(p: ReportParams, period: string): Promise<ReportResult> {
+  const recorded = p.promoView === "recorded";
+  const words = recorded ? RECORDED_LABEL : OUTCOME_LABEL;
+  const rows = await promotionRows(readFilter({
+    session: String(p.sessionId), view: recorded ? "recorded" : "preview",
+    center: String(p.centerId ?? ""), class: String(p.classId ?? ""),
+    section: p.section ?? "", outcome: p.outcome ?? "", basis: p.basis ?? "",
+    from: recorded ? p.from : "", to: recorded ? p.to : "",
+  }, p.sessionId));
+  const session = await one<{ name: string }>("SELECT name FROM academic_sessions WHERE id = $1", [p.sessionId]);
+  const kind = recorded ? "Promoted so far" : "Preview, nobody moved";
+  const subtitle = `${session?.name ?? ""} · ${kind}${recorded ? ` · ${period}` : ""} · `
+    + `${rows.length} student${rows.length === 1 ? "" : "s"}`;
+
+  if (p.promoShow !== "students") {
+    const centres = byCentre(rows);
+    const line = (c: Omit<CentreCount, "centerId">) => ({
+      center: c.center, total: c.total, promote: c.promote, retain: c.retain, graduate: c.graduate,
+      hold: c.hold, noMarks: c.noMarks,
+      pct: c.total ? Math.round((c.promote / c.total) * 100) : 0,
+    });
+    const total = centres.reduce((t, c) => ({
+      center: "Total", total: t.total + c.total, promote: t.promote + c.promote, retain: t.retain + c.retain,
+      graduate: t.graduate + c.graduate, hold: t.hold + c.hold, noMarks: t.noMarks + c.noMarks,
+    }), { center: "Total", total: 0, promote: 0, retain: 0, graduate: 0, hold: 0, noMarks: 0 });
+    return {
+      title: "Promotion by centre", subtitle,
+      columns: [
+        { key: "center", label: "Centre", width: 18 },
+        { key: "total", label: "Students", numeric: true },
+        { key: "promote", label: words.promote, numeric: true },
+        { key: "retain", label: words.retain, numeric: true },
+        { key: "graduate", label: words.graduate, numeric: true },
+        { key: "hold", label: "On hold", numeric: true },
+        { key: "noMarks", label: "Of which no marks", numeric: true, width: 16 },
+        { key: "pct", label: `${words.promote} %`, numeric: true, width: 13 },
+      ],
+      rows: centres.length ? [...centres.map(line), line(total)] : [],
+    };
+  }
+
+  return {
+    title: "Promotion by student", subtitle,
+    columns: [
+      { key: "center", label: "Centre", width: 16 },
+      { key: "student", label: "Student", width: 24 },
+      { key: "enrollment_no", label: "Enrolment No", width: 14 },
+      { key: "from_class", label: "Class", width: 10 },
+      { key: "section", label: "Section", width: 8 },
+      { key: "to_class", label: "Next class", width: 11 },
+      { key: "outcome", label: "Outcome", width: 12 },
+      { key: "basis", label: "Decided by", width: 18 },
+      ...(recorded
+        ? [{ key: "moved_on", label: "Date moved", width: 12 }, { key: "moved_by", label: "Moved by", width: 18 },
+           { key: "reason", label: "Reason", width: 28 }]
+        : [{ key: "obtained", label: "Marks", numeric: true }, { key: "needed", label: "Needed to pass", numeric: true, width: 14 }]),
+    ],
+    rows: rows.map((r) => ({
+      center: r.center, student: r.student, enrollment_no: r.enrollmentNo, from_class: r.fromClass,
+      section: r.section ?? "", to_class: r.toClass ?? "—", outcome: words[r.outcome], basis: BASIS_LABEL[r.basis],
+      moved_on: r.movedOn ?? "", moved_by: r.movedBy ?? "", reason: r.reason ?? "",
+      obtained: r.obtained, needed: r.passMark,
     })),
   };
 }

@@ -40,6 +40,11 @@ export async function GET(req: Request) {
     groupBy: url.searchParams.get("groupBy") || null,
     offStatus: url.searchParams.get("offStatus") || null,
     wasStatus: url.searchParams.get("wasStatus") || null,
+    promoView: url.searchParams.get("promoView") || null,
+    promoShow: url.searchParams.get("promoShow") || null,
+    section: url.searchParams.get("section") || null,
+    outcome: url.searchParams.get("outcome") || null,
+    basis: url.searchParams.get("basis") || null,
     q: url.searchParams.get("q") || null,
     month: /^[0-9]{4}-[0-9]{2}$/.test(url.searchParams.get("month") ?? "") ? url.searchParams.get("month") : null,
   };

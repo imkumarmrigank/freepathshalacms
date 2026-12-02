@@ -43,6 +43,11 @@ export default async function ReportsPage({
     month: /^[0-9]{4}-[0-9]{2}$/.test(sp.month ?? "") ? sp.month! : null,
     offStatus: sp.offStatus || null,
     wasStatus: sp.wasStatus || null,
+    promoView: sp.promoView || null,
+    promoShow: sp.promoShow || null,
+    section: sp.section || null,
+    outcome: sp.outcome || null,
+    basis: sp.basis || null,
   };
 
   let result: ReportResult | null = null;
@@ -67,6 +72,11 @@ export default async function ReportsPage({
     ...(params.month ? { month: params.month } : {}),
     ...(params.offStatus ? { offStatus: params.offStatus } : {}),
     ...(params.wasStatus ? { wasStatus: params.wasStatus } : {}),
+    ...(params.promoView ? { promoView: params.promoView } : {}),
+    ...(params.promoShow ? { promoShow: params.promoShow } : {}),
+    ...(params.section ? { section: params.section } : {}),
+    ...(params.outcome ? { outcome: params.outcome } : {}),
+    ...(params.basis ? { basis: params.basis } : {}),
   }).toString();
 
   // The whole report is already in memory; the table shows it a page at a time.

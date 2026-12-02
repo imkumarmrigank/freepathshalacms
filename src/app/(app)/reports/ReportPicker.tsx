@@ -13,6 +13,18 @@ const PRESETS = [
   { key: "last-month", label: "Last month" },
 ];
 
+function Choice({ label, value, options, onPick }:
+  { label: string; value: string; options: string[][]; onPick: (v: string) => void }) {
+  return (
+    <label>
+      <span className="mb-1.5 block text-[13px] font-medium text-[var(--muted)]">{label}</span>
+      <select className="select w-auto" value={value} onChange={(e) => onPick(e.target.value)}>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </label>
+  );
+}
+
 /** The YYYY-MM the two dates cover exactly, or "" if they are not one whole month. */
 function wholeMonth(from?: string, to?: string) {
   if (!from || !to) return "";
@@ -107,7 +119,7 @@ export default function ReportPicker({
 
       <Card className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
-          {uses("dates") && (
+          {uses("dates") && (!uses("promotion") || current.promoView === "recorded") && (
             <>
               <label>
                 <span className="mb-1.5 block text-[13px] font-medium text-[var(--muted)]">From</span>
@@ -225,6 +237,23 @@ export default function ReportPicker({
                 <option value="dropped">Dropped only</option>
               </select>
             </label>
+          )}
+
+          {uses("promotion") && (
+            <>
+              <Choice label="Figures" value={current.promoView ?? ""} onPick={(v) => push({ promoView: v, outcome: "" })}
+                options={[["", "Preview: what would happen"], ["recorded", "Promoted so far"]]} />
+              <Choice label="Show" value={current.promoShow ?? ""} onPick={(v) => push({ promoShow: v })}
+                options={[["", "Totals by centre"], ["students", "Each student"]]} />
+              <Choice label="Section" value={current.section ?? ""} onPick={(v) => push({ section: v })}
+                options={[["", "Both"], ["M", "M"], ["E", "E"]]} />
+              <Choice label="Outcome" value={current.outcome ?? ""} onPick={(v) => push({ outcome: v })}
+                options={current.promoView === "recorded"
+                  ? [["", "Any outcome"], ["promote", "Promoted"], ["retain", "Retained"], ["graduate", "Graduated"]]
+                  : [["", "Any outcome"], ["promote", "Moving up"], ["retain", "Repeating"], ["graduate", "Graduating"], ["hold", "On hold"]]} />
+              <Choice label="Decided by" value={current.basis ?? ""} onPick={(v) => push({ basis: v })}
+                options={[["", "Anything"], ["result", "Exam result"], ["no_result", "No marks on record"], ["manual", "Set by hand"]]} />
+            </>
           )}
 
           {uses("wasStatus") && (

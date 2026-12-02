@@ -14,7 +14,9 @@ export type ReportFilter =
   /** suspended / inactive / dropped: which off-roll status to list */
   | "offRollStatus"
   /** suspended / graduated: what a reactivated child had been before coming back */
-  | "wasStatus";
+  | "wasStatus"
+  /** the promotion report's own choices: preview or recorded, totals or names, and what to narrow by */
+  | "promotion";
 
 /** The buckets a cumulative attendance report can be added up over. */
 export const GROUP_BY = [
@@ -87,6 +89,16 @@ export const REPORTS: ReportMeta[] = [
       "Children who have moved on from the centre to a formal school, with where they went.",
     filters: ["center", "class", "month"],
     roles: ["super_admin", "admin"],
+  },
+  {
+    key: "promotion-report",
+    label: "Promotion report",
+    group: "Students",
+    description:
+      "Promotion centre by centre or student by student. Preview shows what a year-end run would do to "
+      + "every active child and moves nobody. Promoted so far lists the moves actually recorded between the two dates.",
+    filters: ["session", "center", "class", "promotion", "dates"],
+    roles: ["super_admin"],
   },
   {
     key: "recovered-students",
