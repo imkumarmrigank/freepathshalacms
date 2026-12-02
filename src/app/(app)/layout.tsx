@@ -21,6 +21,8 @@ import { RecoveredProvider } from "@/components/Recovered";
 import { recoveries } from "@/lib/recovered";
 import ImageZoom from "@/components/ImageZoom";
 import NavProgress from "@/components/NavProgress";
+import NewVersion from "@/components/NewVersion";
+import { buildId } from "@/lib/build-id";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getSession();
@@ -147,6 +149,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <ChatBubble unread={unread} />
       <ImageZoom />
       <NavProgress />
+      <NewVersion build={buildId()} />
       <BirthdayToast kids={birthdayKids} />
     </div>
     </RecoveredProvider>
