@@ -58,7 +58,7 @@ const MENU: Node[] = [
       {
         label: "Promotions", icon: IconAward, children: [
           { href: "/manage/promotions", label: "Run promotion", roles: ["super_admin"] },
-          { href: "/manage/promotions/summary", label: "Promotion summary", roles: ["super_admin"] },
+          { href: "/manage/promotions/summary", label: "Summary", roles: ["super_admin"] },
         ],
       },
     ],
