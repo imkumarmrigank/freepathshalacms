@@ -4,14 +4,17 @@ import { centersForUser, currentSession, resolveCenterId } from "@/lib/queries";
 import { Alert, PageHeader } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import InteractionForm from "./InteractionForm";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { nextInQueue, ptmQueue } from "@/lib/ptm-queue";
 import { getT } from "@/lib/i18n";
 
 export default async function NewInteractionPage({
   searchParams,
-}: { searchParams: Promise<{ student?: string; meeting?: string }> }) {
+}: { searchParams: Promise<{ student?: string; meeting?: string; saved?: string }> }) {
   const user = await requireFeature("ptm");
   const t = await getT();
-  const { student, meeting: meetingParam } = await searchParams;
+  const { student, meeting: meetingParam, saved } = await searchParams;
   const session = await currentSession();
   if (!session) return <Alert kind="warn">No academic session is open.</Alert>;
 
@@ -31,6 +34,25 @@ export default async function NewInteractionPage({
   if (lockedMeeting && !canTouchCenter(user, lockedMeeting.center_id))
     return <Alert kind="warn">That PTM belongs to another centre.</Alert>;
   const centerId = lockedMeeting ? lockedMeeting.center_id : resolveCenterId(user, null);
+
+  // working through one PTM: who is done, who is on screen, who comes after
+  const queue = lockedMeeting ? await ptmQueue(lockedMeeting.id, session.id) : null;
+  const chosen = student ? Number(student) : null;
+  if (queue && !chosen) {
+    // put the child in the address: saving refreshes this page, and if it picked
+    // "the first one left" again it would swap the form out before it could move on
+    const first = nextInQueue(queue.students, null);
+    if (first) redirect(`/ptm/new?meeting=${queue.id}&student=${first.id}`);
+    if (queue.students.length > 0) redirect(`/ptm/next?meeting=${queue.id}`);
+  }
+  const after = queue ? nextInQueue(queue.students, chosen) : null;
+  const recordedCount = queue?.students.filter((s) => s.recorded).length ?? 0;
+  const justSaved = queue && Number(saved)
+    ? await one<{ id: number; name: string }>(
+        `SELECT i.id, trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS name
+           FROM ptm_interactions i JOIN students s ON s.id = i.student_id
+          WHERE i.id = $1 AND i.meeting_id = $2`, [Number(saved), queue.id])
+    : null;
   const params: unknown[] = [session.id];
   let scope = "";
   if (centerId) { params.push(centerId); scope = ` AND s.center_id = $${params.length}`; }
@@ -75,10 +97,42 @@ export default async function NewInteractionPage({
       <PageHeader title={t("PTM Mentor Interaction")}
         subtitle={`Session ${session.name}`}
         back={{ href: "/ptm/meetings", label: "Scheduled PTMs" }} />
+      {justSaved && (
+        <div className="mb-4">
+          <Alert kind="ok">
+            {t("Interaction recorded.")} <strong>{justSaved.name}</strong>{" · "}
+            <Link href={`/ptm/${justSaved.id}`} className="underline">{t("View")}</Link>
+          </Alert>
+        </div>
+      )}
+
+      {queue && (
+        <div className="card card-pad mb-4 flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-semibold">
+              {queue.center_name} · {t("{n} of {total} recorded", { n: recordedCount, total: queue.students.length })}
+            </p>
+            <p className="text-[13px] text-[var(--muted)]">
+              {t("After you save, the next student opens by itself.")}
+              {after ? ` ${t("Next: {name}", { name: after.name })}` : ""}
+            </p>
+          </div>
+          {after && (
+            <Link href={`/ptm/new?meeting=${queue.id}&student=${after.id}`} className="btn btn-ghost btn-sm">
+              {t("Skip to next student")}
+            </Link>
+          )}
+          <Link href={`/ptm/next?meeting=${queue.id}`} className="btn btn-ghost btn-sm">{t("Choose another centre")}</Link>
+        </div>
+      )}
+
       <InteractionForm
+        // a new, empty form for each child
+        key={`${lockedMeeting?.id ?? 0}-${chosen ?? 0}-${saved ?? ""}`}
         students={students.map((s) => ({
           id: s.id,
-          name: `${s.first_name} ${s.last_name ?? ""}`.replace(/\s+/g, " ").trim(),
+          name: `${s.first_name} ${s.last_name ?? ""}`.replace(/\s+/g, " ").trim()
+            + (queue?.students.some((q) => q.id === s.id && q.recorded) ? "  ✓" : ""),
           enrollmentNo: s.enrollment_no,
           centerId: s.center_id,
           className: s.class_name,
@@ -90,7 +144,7 @@ export default async function NewInteractionPage({
           centerName: lockedMeeting.center_name,
           label: `${lockedMeeting.title} — ${fmtDate(lockedMeeting.meeting_date)}`,
         } : null}
-        defaultStudentId={student ? Number(student) : null}
+        defaultStudentId={chosen}
         meetings={meetings.map((m) => ({ id: m.id, label: `${m.title} — ${fmtDate(m.meeting_date)}` }))}
       />
     </>

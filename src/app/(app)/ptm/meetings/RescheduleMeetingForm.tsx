@@ -66,7 +66,7 @@ export default function RescheduleMeetingForm({
         <button type="button" onClick={() => setOpen(false)} className="btn btn-ghost btn-sm">
           Cancel
         </button>
-        {state.error && <span className="text-[12px] text-[var(--bad)]">{state.error}</span>}
+        {state.error && <span data-form-error="" className="text-[12px] text-[var(--bad)]">{state.error}</span>}
       </div>
     </form>
   );

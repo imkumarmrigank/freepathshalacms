@@ -1,4 +1,5 @@
 "use server";
+import { nextInQueue, ptmQueue } from "@/lib/ptm-queue";
 import { goTo } from "@/lib/go-to";
 import { revalidatePath } from "next/cache";
 import { today } from "@/lib/format";
@@ -110,6 +111,16 @@ export async function recordInteraction(_prev: unknown, form: FormData) {
 
   revalidatePath("/ptm");
   revalidatePath("/follow-ups");
+  // a PTM day is one family after another: straight on to the next child of this
+  // PTM, and when none is left, ask which centre comes next
+  const meetingId = num(form, "meeting_id");
+  const queue = meetingId ? await ptmQueue(meetingId, session.id) : null;
+  if (queue && queue.center_id === student.center_id) {
+    const next = nextInQueue(queue.students, studentId);
+    return goTo(next
+      ? `/ptm/new?meeting=${queue.id}&student=${next.id}&saved=${row!.id}`
+      : `/ptm/next?meeting=${queue.id}&saved=${row!.id}`);
+  }
   return goTo(`/ptm/${row!.id}?created=1`);
 }
 

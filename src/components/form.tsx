@@ -15,7 +15,8 @@ export function FormMessage({ state }: { state?: { error?: string; ok?: string }
   if (!state?.error && !state?.ok) return null;
   const bad = Boolean(state.error);
   return (
-    <div className={`mb-4 rounded-[9px] px-3.5 py-2.5 text-[13px] ${
+    <div data-form-error={bad ? "" : undefined} role={bad ? "alert" : "status"}
+      className={`mb-4 rounded-[9px] px-3.5 py-2.5 text-[13px] ${
       bad ? "bg-[var(--bad-soft)] text-[#b91c1c]" : "bg-[var(--ok-soft)] text-[#15803d]"}`}>
       {state.error ?? state.ok}
     </div>
@@ -28,7 +29,7 @@ export function InlineResult({ state }: { state?: { error?: string | null; ok?: 
   const good = typeof state?.ok === "string" ? state.ok : null;
   if (!bad && !good) return null;
   return (
-    <span role="status" className={`block basis-full text-[12px] ${bad ? "text-[#b91c1c]" : "text-[#15803d]"}`}>
+    <span role="status" data-form-error={bad ? "" : undefined} className={`block basis-full text-[12px] ${bad ? "text-[#b91c1c]" : "text-[#15803d]"}`}>
       {bad ?? good}
     </span>
   );
