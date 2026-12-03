@@ -60,7 +60,7 @@ export default async function MyAttendancePage() {
   ]);
 
   const time = (v: string | null) =>
-    v ? new Date(v).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }) : "—";
+    v ? new Date(v).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }) : "—";
 
   return (
     <>

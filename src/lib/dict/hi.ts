@@ -631,6 +631,8 @@ const hi: Record<string, string> = {
   "APAAR ID": "अपार आईडी",
   "Aadhaar number": "आधार नंबर",
   "Aadhaar card": "आधार कार्ड",
+  "Could not read your location. Switch on Location (GPS) on the phone, move to an open area or near a window, and retry.": "आपकी लोकेशन नहीं मिल सकी। फ़ोन में लोकेशन (GPS) चालू करें, खुली जगह या खिड़की के पास जाएँ और फिर कोशिश करें।",
+  "You are {d} from {centre}. Walk up to the centre and try again; check-in works within {r} m. Waiting a few seconds outdoors gives a better location.": "आप {centre} से {d} दूर हैं। केंद्र तक चलकर फिर कोशिश करें; {r} मीटर के अंदर चेक-इन होता है। बाहर कुछ सेकंड रुकने से लोकेशन बेहतर मिलती है।",
   "Choose the next centre": "अगला केंद्र चुनें",
   "all {n} students are recorded.": "सभी {n} विद्यार्थी दर्ज हो गए।",
   "{n} of {total} students are not recorded yet.": "{total} में से {n} विद्यार्थी अभी दर्ज नहीं हुए।",

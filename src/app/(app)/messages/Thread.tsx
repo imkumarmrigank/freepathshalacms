@@ -131,7 +131,7 @@ export default function Thread({
                 )}
                 <div className="chat-body">{m.body}</div>
                 <time className="chat-time" dateTime={m.created_at}>
-                  {new Date(m.created_at).toLocaleTimeString("en-IN", {
+                  {new Date(m.created_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata",
                     hour: "2-digit", minute: "2-digit", hour12: true,
                   })}
                 </time>

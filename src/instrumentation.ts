@@ -9,6 +9,11 @@
  * LSNODE_SOCKET is only set there, so local runs are left alone.
  */
 export function register() {
+  // The people using this are in India and the host's clock is UTC. Without this
+  // a check-in at 9:00 shows as 3:30, and until half past five each morning
+  // "today" is still yesterday.
+  process.env.TZ = "Asia/Kolkata";
+
   if (process.env.LSNODE_SOCKET) {
     process.env.__NEXT_PRIVATE_ORIGIN =
       process.env.APP_ORIGIN || "https://sms.freepathshala.in";

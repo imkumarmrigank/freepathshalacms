@@ -9,7 +9,7 @@ import type { Visit } from "@/lib/sports";
 type Coords = { lat: number; lng: number; acc: number };
 
 const time = (v: string | null) =>
-  v ? new Date(v).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }) : "—";
+  v ? new Date(v).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }) : "—";
 
 /** Reads the phone's position on demand; a refused attempt drops the reading. */
 function useLocation(error: string | undefined) {

@@ -50,7 +50,7 @@ export async function startVisit(_prev: unknown, form: FormData): Promise<Result
 
   const loc = location(form);
   if (!loc.ok) return { error: "Location unavailable. Allow location access and try again." };
-  const geo = checkGeofence(c, loc.lat, loc.lng, "in");
+  const geo = checkGeofence(c, loc.lat, loc.lng, "in", loc.accuracy);
   if (!geo.ok) return { error: geo.reason ?? "You are outside the centre's allowed area." };
 
   try {
@@ -97,7 +97,7 @@ export async function finishVisit(_prev: unknown, form: FormData): Promise<Resul
     const loc = location(form);
     if (!c) return { error: "That centre could not be found." };
     if (!loc.ok) return { error: "Location unavailable. Allow location access and try again." };
-    const geo = checkGeofence(c, loc.lat, loc.lng, "out");
+    const geo = checkGeofence(c, loc.lat, loc.lng, "out", loc.accuracy);
     if (!geo.ok) return { error: geo.reason ?? "Check out from the centre itself." };
     checkout = { lat: loc.lat, lng: loc.lng, distance: geo.distance };
   }

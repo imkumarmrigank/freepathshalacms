@@ -79,7 +79,7 @@ export default async function StaffAttendancePage({
   const staffList = rows.map((r) => ({ id: r.user_id, name: r.name }));
   const present = rows.filter((r) => r.status === "present" || r.status === "late").length;
   const time = (v: string | null) =>
-    v ? new Date(v).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }) : "—";
+    v ? new Date(v).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }) : "—";
 
   return (
     <>

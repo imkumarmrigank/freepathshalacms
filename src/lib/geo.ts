@@ -27,6 +27,18 @@ export const GEOFENCE_MIN_M = 20;
 export const GEOFENCE_MAX_M = 100;
 export const GEOFENCE_DEFAULT_M = 100;
 
+/**
+ * A phone says where it is only to within its stated accuracy. That much of the
+ * distance is forgiven, up to this, so someone standing at the centre is not
+ * refused for their handset's error. Capped, so a vague fix cannot reach far.
+ */
+export const GPS_ALLOWANCE_MAX_M = 30;
+export const gpsAllowance = (accuracy: number | null | undefined) =>
+  accuracy && accuracy > 0 ? Math.min(Math.round(accuracy), GPS_ALLOWANCE_MAX_M) : 0;
+
+/** After this long, the best reading so far is offered rather than waiting for a sharp one. */
+export const GPS_SETTLE_MS = 15_000;
+
 /** GPS fix is considered good enough to submit at this accuracy or better. */
 export const GPS_ACCURACY_THRESHOLD_M = 60;
 
@@ -69,6 +81,7 @@ export function checkGeofence(
   lat: number,
   lng: number,
   action: "in" | "out" = "in",
+  accuracy: number | null = null,
 ): GeoCheck {
   if (center.latitude == null || center.longitude == null) {
     return { ok: false, distance: -1, radius: center.geofence_radius_m,
@@ -76,7 +89,7 @@ export function checkGeofence(
   }
   const distance = haversineMeters(center.latitude, center.longitude, lat, lng);
   const radius = center.geofence_radius_m ?? GEOFENCE_DEFAULT_M;
-  if (distance <= radius) return { ok: true, distance, radius };
+  if (distance <= radius + gpsAllowance(accuracy)) return { ok: true, distance, radius };
 
   // A few hundred metres is someone standing down the road. A thousand times that
   // is the centre's own coordinates being wrong, and the message should say so.

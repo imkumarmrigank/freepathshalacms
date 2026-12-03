@@ -19,7 +19,7 @@ export function fmtDateTime(d: Date | string | null | undefined) {
   const dt = typeof d === "string" ? new Date(d) : d;
   if (Number.isNaN(dt.getTime())) return "—";
   return `${fmtDate(dt)}, ${dt.toLocaleTimeString("en-IN", {
-    hour: "2-digit", minute: "2-digit", hour12: true,
+    hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata",
   })}`;
 }
 
