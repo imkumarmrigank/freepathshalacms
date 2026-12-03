@@ -8,8 +8,8 @@ import { today } from "@/lib/format";
 
 type Punch = { error?: string; ok?: string; distance?: number; radius?: number };
 
-/** Late if the teacher checks in after this hour:minute (centre-agnostic for now). */
-const LATE_AFTER_MINUTES = 10 * 60 + 15; // 10:15 local
+/** Late if the first check-in of the day is after 11:00 India time. */
+const LATE_AFTER_MINUTES = 11 * 60;
 
 /**
  * The day's summary is derived, never typed: first arrival, last departure and
