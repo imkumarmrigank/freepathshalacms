@@ -157,7 +157,8 @@ export default async function ReportsPage({
                     <tr key={i}>
                       {result.columns.map((c) => (
                         <td key={c.key}
-                          className={c.numeric ? "whitespace-nowrap text-right tabular-nums" : ""}>
+                          className={c.numeric ? "whitespace-nowrap text-right tabular-nums"
+                            : c.long ? "min-w-[280px] whitespace-pre-wrap" : ""}>
                           {row[c.key] === null || row[c.key] === undefined || row[c.key] === ""
                             ? <span className="text-[var(--faint)]">—</span>
                             : String(row[c.key])}

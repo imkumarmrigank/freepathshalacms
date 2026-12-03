@@ -118,7 +118,9 @@ export async function GET(req: Request) {
     });
     const r = ws.addRow(values);
     result.columns.forEach((c, i) => {
-      r.getCell(i + 1).alignment = { horizontal: c.numeric ? "right" : "left", vertical: "top" };
+      r.getCell(i + 1).alignment = {
+        horizontal: c.numeric ? "right" : "left", vertical: "top", wrapText: !!c.long,
+      };
       r.getCell(i + 1).font = { size: 10 };
     });
   }

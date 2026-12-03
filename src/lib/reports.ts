@@ -8,7 +8,11 @@ import { auditorDays, mentorDays, sportsDays, teacherDays } from "./day-book";
 import { FAMILY_PHONE, PARENT_NAME, PHONE } from "./ptm-dashboard";
 import { outOfFive } from "./audit-meta";
 
-export type ReportColumn = { key: string; label: string; width?: number; numeric?: boolean };
+export type ReportColumn = {
+  key: string; label: string; width?: number; numeric?: boolean;
+  /** written text: given room on screen and wrapped in the download */
+  long?: boolean;
+};
 export type ReportRow = Record<string, string | number | null>;
 import { recoveries, recoveryByNo } from "./recovered";
 import { recoveryCell } from "./recovery-label";
@@ -1373,6 +1377,8 @@ async function ptmSummary(p: ReportParams, period: string): Promise<ReportResult
             array_to_string(i.concern_tags, ', ') AS concern_tags,
             array_to_string(i.commitment_tags, ', ') AS commitment_tags,
             i.follow_up_priority, i.follow_up_owner, i.confidence, i.support_needed,
+            i.discussion, i.action_items, i.follow_up_description, i.follow_up_notes,
+            i.centre_feedback,
             asg.name AS assigned_to,
             -- the day the meeting was typed in, and how long after it happened:
             -- a week-old write-up is a different kind of record from a same-day one
@@ -1401,6 +1407,7 @@ async function ptmSummary(p: ReportParams, period: string): Promise<ReportResult
       { key: "enrollment_no", label: "Enrolment No", width: 16 },
       { key: "student", label: "Student", width: 24 },
       { key: "mentor", label: "Mentor", width: 20 },
+      { key: "discussion", label: "Discussion notes", width: 50, long: true },
       { key: "parent_present", label: "Parent present", width: 15 },
       { key: "engagement", label: "Engagement", width: 13 },
       { key: "mode", label: "Mode", width: 12 },
@@ -1414,8 +1421,12 @@ async function ptmSummary(p: ReportParams, period: string): Promise<ReportResult
       { key: "follow_up_date", label: "Follow-up on", width: 14 },
       { key: "follow_up_owner", label: "Owner", width: 16 },
       { key: "assigned_to", label: "Assigned to", width: 20 },
-      { key: "concerns", label: "Other concern", width: 26 },
-      { key: "support_needed", label: "Support needed", width: 30 },
+      { key: "concerns", label: "Other concern", width: 26, long: true },
+      { key: "action_items", label: "Commitment notes", width: 36, long: true },
+      { key: "follow_up_description", label: "Follow-up description", width: 36, long: true },
+      { key: "follow_up_notes", label: "Follow-up notes", width: 36, long: true },
+      { key: "centre_feedback", label: "Centre feedback", width: 36, long: true },
+      { key: "support_needed", label: "Support needed", width: 30, long: true },
     ],
     rows,
   };
