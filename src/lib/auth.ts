@@ -1,3 +1,4 @@
+import { cache } from "react";
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -54,18 +55,37 @@ export async function destroySession() {
   (await cookies()).delete(COOKIE);
 }
 
+/**
+ * Where this person is posted now. The sign-in cookie lasts a week and
+ * remembers the centre they had that day, so someone moved on Monday went on
+ * being checked in, and listed, at the old one.
+ */
+const posting = cache(async (uid: number) => {
+  try {
+    return await one<{ center_id: number | null; center_name: string | null }>(
+      `SELECT u.center_id, c.name AS center_name
+         FROM users u LEFT JOIN centers c ON c.id = u.center_id
+        WHERE u.id = $1`, [uid]);
+  } catch {
+    return null;              // the database is unreachable: go by the cookie
+  }
+});
+
 export async function getSession(): Promise<SessionUser | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
+    const now = await posting(Number(payload.uid));
     return {
       uid: Number(payload.uid),
       name: String(payload.name),
       email: String(payload.email),
       role: payload.role as Role,
-      centerId: payload.centerId == null ? null : Number(payload.centerId),
-      centerName: payload.centerName == null ? null : String(payload.centerName),
+      centerId: now ? (now.center_id == null ? null : Number(now.center_id))
+        : payload.centerId == null ? null : Number(payload.centerId),
+      centerName: now ? now.center_name
+        : payload.centerName == null ? null : String(payload.centerName),
       centerIds: Array.isArray(payload.centerIds) ? payload.centerIds.map(Number) : [],
       coveringIds: Array.isArray(payload.coveringIds) ? payload.coveringIds.map(Number) : [],
       isTest: payload.isTest === true,

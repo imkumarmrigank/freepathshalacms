@@ -55,28 +55,12 @@ export async function punch(_prev: unknown, form: FormData): Promise<Punch> {
   );
   if (!center) return { error: "Your centre could not be found." };
 
-  // Checking out is verified the same way as checking in — both must happen at the centre.
+  // Nobody is turned away for distance: the punch is taken and how far off it was
+  // is kept with it, for the office to see. Only a centre with no pin cannot be
+  // measured from, and that is for the administrator to put right.
   const geo = checkGeofence(center, lat, lng, kind === "out" ? "out" : "in", accuracy);
-  if (!geo.ok) {
-    // A refusal is the one thing an administrator needs to see: staff turned
-    // away day after day usually means the centre's pin is wrong, not that
-    // they were somewhere else. Logging must never be what breaks a punch.
-    try {
-      await query(
-        `INSERT INTO staff_checkin_refusals
-           (user_id, center_id, kind, latitude, longitude, accuracy_m,
-            distance_m, radius_m, reason)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [user.uid, center.id, kind === "out" ? "out" : "in", lat, lng, accuracy,
-         geo.distance >= 0 ? geo.distance : null, geo.radius, geo.reason ?? null],
-      );
-    } catch { /* the teacher's message matters more than the record of it */ }
-    return {
-      error: geo.reason ?? "You are outside the centre's allowed area.",
-      distance: geo.distance >= 0 ? geo.distance : undefined,
-      radius: geo.radius,
-    };
-  }
+  if (geo.distance < 0) return { error: geo.reason ?? "This centre has no location set." };
+  const away = geo.ok ? "" : ` You were outside the ${geo.radius} m area, so the distance is recorded.`;
 
   const day = today();
   const now = new Date();
@@ -89,13 +73,15 @@ export async function punch(_prev: unknown, form: FormData): Promise<Punch> {
       const { rows: att } = await c.query<{ id: number }>(
         `INSERT INTO staff_attendance
            (user_id, center_id, att_date, status, within_geofence)
-         VALUES ($1,$2,$3,$4, TRUE)
+         VALUES ($1,$2,$3,$4,$5)
          ON CONFLICT (user_id, att_date) DO UPDATE
            SET center_id = EXCLUDED.center_id,
+               within_geofence = CASE WHEN staff_attendance.check_in_at IS NULL
+                                      THEN EXCLUDED.within_geofence ELSE staff_attendance.within_geofence END,
                status = CASE WHEN staff_attendance.check_in_at IS NULL
                              THEN EXCLUDED.status ELSE staff_attendance.status END
          RETURNING id`,
-        [user.uid, center.id, day, minutes > LATE_AFTER_MINUTES ? "late" : "present"],
+        [user.uid, center.id, day, minutes > LATE_AFTER_MINUTES ? "late" : "present", geo.ok],
       );
       const attendanceId = att[0].id;
 
@@ -115,7 +101,7 @@ export async function punch(_prev: unknown, form: FormData): Promise<Punch> {
         [attendanceId, user.uid, day, lat, lng, geo.distance, accuracy],
       );
       await rollUpDay(c, attendanceId);
-      return { ok: `Checked in at ${center.name} — ${geo.distance} m from the centre.` };
+      return { ok: `Checked in at ${center.name} — ${geo.distance} m from the centre.${away}` };
     }
 
     const { rows: spell } = await c.query<{ id: number; attendance_id: number }>(
@@ -146,7 +132,7 @@ export async function punch(_prev: unknown, form: FormData): Promise<Punch> {
       [spell[0].id, lat, lng, geo.distance, accuracy],
     );
     await rollUpDay(c, spell[0].attendance_id);
-    return { ok: "Checked out. Check in again if you come back today." };
+    return { ok: `Checked out — ${geo.distance} m from the centre.${away} Check in again if you come back today.` };
   });
 
   if (result.ok) revalidatePath("/my-attendance");

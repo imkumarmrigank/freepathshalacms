@@ -3,7 +3,7 @@ import { useActionState, useEffect, useRef, useState, useCallback } from "react"
 import { punch } from "./actions";
 import { FormMessage } from "@/components/form";
 import { Alert } from "@/components/ui";
-import { BY_HAND_UPTO_M, GPS_ACCURACY_THRESHOLD_M, GPS_SETTLE_MS, gpsAllowance } from "@/lib/geo";
+import { GPS_ACCURACY_THRESHOLD_M, GPS_SETTLE_MS, gpsAllowance } from "@/lib/geo";
 import { useT } from "@/components/LocaleProvider";
 
 type Today = {
@@ -42,6 +42,7 @@ export default function PunchCard({
 
   // the sharpest reading seen on this attempt, and the clock waiting to settle for it
   const best = useRef<Fix | null>(null);
+  const readings = useRef<Fix[]>([]);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastError = useRef<string | undefined>(undefined);
 
@@ -67,6 +68,9 @@ export default function PunchCard({
 
   useEffect(() => () => stopWatch(), [stopWatch]);
 
+  // once a punch is in, the reading is spent: the next one takes its own
+  useEffect(() => { if (state?.ok) { setFix(null); setLiveDist(null); } }, [state]);
+
   // Drop the stored fix when a punch is refused so the next attempt is fresh
   useEffect(() => {
     if (state?.error && state.error !== lastError.current) {
@@ -87,6 +91,7 @@ export default function PunchCard({
     setLiveDist(null);
     setLiveAcc(null);
     best.current = null;
+    readings.current = [];
     setWatching(true);
 
     const take = () => { setFix(best.current); stopWatch(); };
@@ -97,7 +102,11 @@ export default function PunchCard({
           const acc = Math.round(pos.coords.accuracy);
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
-          if (!best.current || acc < best.current.acc) best.current = { lat, lng, acc };
+          // a phone often opens with where it was a while ago, so of the sharp
+          // readings the newest is the one believed, not the first
+          readings.current.push({ lat, lng, acc });
+          const limit = Math.max(GPS_ACCURACY_THRESHOLD_M, 1.5 * Math.min(...readings.current.map((r) => r.acc)));
+          best.current = [...readings.current].reverse().find((r) => r.acc <= limit)!;
           setLiveAcc(best.current.acc);
 
           // Compute live distance to centre for the "move closer" indicator
@@ -105,12 +114,16 @@ export default function PunchCard({
             setLiveDist(haversine(centerLat, centerLng, best.current.lat, best.current.lng));
           }
 
-          // a sharp reading is taken at once, and any reading once the wait is up
-          if (acc <= GPS_ACCURACY_THRESHOLD_M || !settle.current) take();
+          // sharp and at the centre: done. Sharp but far away is given time to
+          // correct itself; whatever is best is taken when the wait is up
+          const inside = centerLat != null && centerLng != null
+            && haversine(centerLat, centerLng, lat, lng) <= radius + gpsAllowance(acc);
+          if ((acc <= GPS_ACCURACY_THRESHOLD_M && inside) || !settle.current) take();
         },
         (err) => {
           if (err.code !== err.PERMISSION_DENIED) {
-            if (best.current) { take(); return; }
+            // a passing hiccup: keep listening, a better reading may be on its way
+            if (best.current) { if (!settle.current) take(); return; }
             // no satellite fix: ask once more the quicker way, from mobile and wifi signals
             if (precise) {
               if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
@@ -148,17 +161,9 @@ export default function PunchCard({
   const open = spells.find((s) => !s.check_out_at) ?? null;
   const kind = open ? "out" : "in";
 
-  // Classify the refused distance
-  const refusedAt = state?.distance;
-  const tooFar    = refusedAt != null && refusedAt > BY_HAND_UPTO_M;
-  const closer    = refusedAt != null && !tooFar;
-
-  // how far counts as inside, for this reading
-  const reach = radius + gpsAllowance(liveAcc);
-  const distZone = liveDist == null ? null
-    : liveDist <= reach            ? "ok"
-    : liveDist <= BY_HAND_UPTO_M   ? "warn"
-    : "blocked";
+  // how far this reading is, and whether that counts as at the centre
+  const outside = liveDist != null && liveDist > radius + gpsAllowance(liveAcc);
+  const distZone = liveDist == null ? null : outside ? "warn" : "ok";
 
   return (
     <div className="card card-pad">
@@ -178,20 +183,6 @@ export default function PunchCard({
       {geoError && (
         <div className="mb-4">
           <Alert kind="bad">{geoError}</Alert>
-        </div>
-      )}
-
-      {/* Refused distance banner */}
-      {refusedAt != null && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[10px]
-          border border-[var(--border)] bg-[#f7f7fb] px-3.5 py-2.5">
-          <span className="text-[13px] text-[var(--muted)]">{t("You were")}</span>
-          <span className="font-mono text-[17px] font-semibold text-[var(--bad)]">
-            {readable(refusedAt)}
-          </span>
-          <span className="text-[13px] text-[var(--muted)]">
-            {t("from {centre} when the punch was attempted", { centre: centerName })}
-          </span>
         </div>
       )}
 
@@ -247,7 +238,7 @@ export default function PunchCard({
                 {kind === "in" ? t("Check in") : t("Check out")}
               </button>
               <span className="text-[13px] text-[var(--muted)]">
-                {t("Must be within {r} m of {centre}. Your location will be verified.",
+                {t("Your distance from {centre} is recorded. The check-in area is {r} m.",
                   { r: radius, centre: centerName })}
               </span>
             </div>
@@ -278,28 +269,21 @@ export default function PunchCard({
                   <div className="mb-1 flex items-baseline justify-between text-[12px]">
                     <span className="text-[var(--muted)]">{t("Distance to {centre}", { centre: centerName })}</span>
                     <span className={`font-semibold tabular-nums
-                      ${distZone === "ok"      ? "text-[var(--ok)]"   :
-                        distZone === "warn"    ? "text-[#b45309]"     :
-                                                "text-[var(--bad)]"}`}>
+                      ${distZone === "ok" ? "text-[var(--ok)]" : "text-[#b45309]"}`}>
                       {readable(liveDist)}
                     </span>
                   </div>
                   {/* Visual bar — capped at BY_HAND_UPTO_M for the scale */}
                   <div className="h-2 w-full rounded-full bg-[var(--surface)]">
                     <div
-                      className={`h-2 rounded-full transition-all
-                        ${distZone === "ok"   ? "bg-[var(--ok)]"  :
-                          distZone === "warn" ? "bg-[#f59e0b]"    :
-                                               "bg-[var(--bad)]"}`}
-                      style={{ width: `${Math.min(100, (liveDist / BY_HAND_UPTO_M) * 100)}%` }}
+                      className={`h-2 rounded-full transition-all ${distZone === "ok" ? "bg-[var(--ok)]" : "bg-[#f59e0b]"}`}
+                      style={{ width: `${Math.min(100, (liveDist / (radius * 5)) * 100)}%` }}
                     />
                   </div>
                   <div className="mt-1 text-[11px] text-[var(--faint)]">
                     {distZone === "ok"
                       ? t("✓ Inside the {r} m zone — good to go", { r: radius })
-                      : distZone === "warn"
-                        ? t("Move closer — check-in works within {r} m", { r: radius })
-                        : t("You are too far ({d}). Ask your centre manager to mark your attendance.", { d: readable(liveDist) })}
+                      : t("Outside the {r} m area. Reading again for a few seconds; you can still check in and the distance is recorded.", { r: radius })}
                   </div>
                 </div>
               )}
@@ -322,31 +306,22 @@ export default function PunchCard({
               <button type="submit" className="btn btn-primary">
                 {kind === "in" ? t("Confirm check-in") : t("Confirm check-out")}
               </button>
-              <span className="text-[13px] text-[var(--muted)]">
-                {t("Location ready (±{a} m) · within {r} m of {centre}",
-                  { a: fix.acc, r: radius, centre: centerName })}
-              </span>
+              <button type="button" className="btn btn-ghost" onClick={startLocating}>
+                {t("Read my location again")}
+              </button>
+              {outside ? (
+                <span className="basis-full text-[13px] font-medium text-[#b45309]">
+                  {t("You are {d} from {centre}, outside the {r} m area. You can still confirm; this distance will be recorded.",
+                    { d: readable(liveDist!), centre: centerName, r: radius })}
+                </span>
+              ) : (
+                <span className="text-[13px] text-[var(--muted)]">
+                  {t("Location ready (±{a} m) · within {r} m of {centre}",
+                    { a: fix.acc, r: radius, centre: centerName })}
+                </span>
+              )}
             </form>
           )}
-        </div>
-      )}
-
-      {/* a little way off: walk up and try again, by GPS like everyone else */}
-      {closer && (
-        <div className="mt-5 rounded-[10px] border border-[var(--warn)] bg-[var(--warn-soft)]
-          px-4 py-3 text-[13px] text-[#b45309]">
-          {t("You are {d} from {centre}. Walk up to the centre and try again; check-in works within {r} m. Waiting a few seconds outdoors gives a better location.",
-            { d: readable(refusedAt!), centre: centerName, r: radius })}
-        </div>
-      )}
-
-      {/* Too far — hard block */}
-      {tooFar && (
-        <div className="mt-5 rounded-[10px] border border-[var(--bad)] bg-[#fff1f1]
-          px-4 py-3 text-[13px] text-[var(--bad)]">
-          <strong>{t("Check-in not possible from here.")}</strong>{" "}
-          {t("You are {d} away from {centre}. Only your centre manager can mark attendance for a day this far from the centre.",
-            { d: readable(refusedAt!), centre: centerName })}
         </div>
       )}
     </div>
