@@ -56,6 +56,22 @@ export async function GET(req: Request) {
     return new NextResponse(humanError(err, "Could not create this report."), { status: 400 });
   }
 
+  // files are listed as addresses on this site; a downloaded sheet needs them in
+  // full. Behind Hostinger's server the request does not carry the public name.
+  const origin = process.env.APP_ORIGIN
+    || process.env.__NEXT_PRIVATE_ORIGIN || new URL(req.url).origin;
+  const fileColumns = result.columns.filter((c) => c.media).map((c) => c.key);
+  if (fileColumns.length)
+    result = {
+      ...result,
+      rows: result.rows.map((r) => {
+        const row = { ...r };
+        for (const k of fileColumns)
+          if (String(row[k] ?? "").startsWith("/")) row[k] = origin + row[k];
+        return row;
+      }),
+    };
+
   const stamp = today();
   const filename = `${key}-${stamp}`;
 
@@ -118,10 +134,18 @@ export async function GET(req: Request) {
     });
     const r = ws.addRow(values);
     result.columns.forEach((c, i) => {
+      const address = c.media ? String(row[c.key] ?? "") : "";
+      if (address.startsWith("http")) {
+        r.getCell(i + 1).value = {
+          text: c.media === "photo" ? "Open photo" : "Open file", hyperlink: address,
+        };
+      }
       r.getCell(i + 1).alignment = {
         horizontal: c.numeric ? "right" : "left", vertical: "top", wrapText: !!c.long,
       };
-      r.getCell(i + 1).font = { size: 10 };
+      r.getCell(i + 1).font = address.startsWith("http")
+        ? { size: 10, underline: true, color: { argb: "FF2F36A3" } }
+        : { size: 10 };
     });
   }
 

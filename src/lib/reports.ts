@@ -3,7 +3,7 @@ import { query, one } from "./db";
 import { groupByOf, reportByKey, type GroupBy } from "./report-meta";
 import { titleCase } from "./format";
 import type { SessionUser } from "./auth";
-import { isGlobalRole, ROLE_LABEL, type Role } from "./roles";
+import { can, canEditStudents, isGlobalRole, ROLE_LABEL, type Role } from "./roles";
 import { auditorDays, mentorDays, sportsDays, teacherDays } from "./day-book";
 import { FAMILY_PHONE, PARENT_NAME, PHONE } from "./ptm-dashboard";
 import { outOfFive } from "./audit-meta";
@@ -12,6 +12,8 @@ export type ReportColumn = {
   key: string; label: string; width?: number; numeric?: boolean;
   /** written text: given room on screen and wrapped in the download */
   long?: boolean;
+  /** the value is the address of an uploaded photograph or scan */
+  media?: "photo" | "file";
 };
 export type ReportRow = Record<string, string | number | null>;
 import { recoveries, recoveryByNo } from "./recovered";
@@ -120,7 +122,7 @@ export async function runReport(
     case "counselling-referrals":        return counsellingReferrals(scoped, period);
     case "counselling-summary":          return counsellingSummary(scoped, period);
     case "students-by-class":            return studentsByClass(scoped);
-    case "student-roster":               return studentRoster(scoped);
+    case "student-roster":               return studentRoster(scoped, user);
     case "admissions":                   return admissions(scoped, period);
     case "supplies-stock":               return suppliesStock(scoped);
     case "hq-stock":                     return hqStock();
@@ -847,21 +849,28 @@ async function studentsByClass(p: ReportParams): Promise<ReportResult> {
   };
 }
 
-async function studentRoster(p: ReportParams): Promise<ReportResult> {
+/**
+ * Everything the admission form asks for, one child per row.
+ *
+ * Photographs and scans are given as the address of the file on this site, which
+ * opens only for someone signed in: a spreadsheet gets passed around, and the
+ * link in it must not hand a child's papers to whoever receives it. For the same
+ * reason full Aadhaar numbers and identity papers go only to those who may edit
+ * the record; anyone else gets the last four digits.
+ */
+async function studentRoster(p: ReportParams, user: SessionUser): Promise<ReportResult> {
   const params: unknown[] = [p.sessionId];
   let where = "";
   if (p.centerId) { params.push(p.centerId); where += ` AND e.center_id = $${params.length}`; }
   if (p.classId) { params.push(p.classId); where += ` AND e.class_level_id = $${params.length}`; }
 
-  const rows = await query<ReportRow>(
-    `SELECT s.enrollment_no, trim(s.first_name || ' ' || COALESCE(s.last_name,'')) AS student,
-            cl.name AS class_name, e.section, s.transport_mode, ce.name AS center_name,
-            s.gender, s.dob::text AS dob,
+  const found = await query<Record<string, string | number | boolean | null>>(
+    `SELECT s.*, trim(s.first_name || ' ' || COALESCE(s.last_name,'')) AS student,
+            cl.name AS class_name, e.section, e.roll_no, e.source, ce.name AS center_name,
+            s.dob::text AS dob_text, s.admission_date::text AS admission_text,
+            s.tc_date::text AS tc_text, s.dropout_date::text AS dropout_text,
             CASE WHEN s.dob IS NOT NULL
                  THEN date_part('year', age(s.dob))::int::text END AS age,
-            s.father_name, s.mother_name, s.primary_phone, s.alt_phone,
-            s.address,
-            s.admission_date::text AS admission_date, e.source, s.status,
             (SELECT round(100.0 * count(*) FILTER (WHERE a.status IN ${COUNTED})
                     / NULLIF(count(*) FILTER (WHERE a.${MARKED}), 0), 1)
                FROM student_attendance a WHERE a.enrollment_id = e.id) AS attendance_pct
@@ -874,28 +883,120 @@ async function studentRoster(p: ReportParams): Promise<ReportResult> {
     params,
   );
 
+  const trusted = can(user.role, "students") && canEditStudents(user.role);
+  const text = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+  const yesNo = (v: unknown) => (v === null || v === undefined ? "" : v ? "Yes" : "No");
+  const file = (id: unknown) => (id ? `/api/media/${id}` : "");
+  const paper = (id: unknown) => (!id ? "" : trusted ? `/api/media/${id}` : "On file");
+  const aadhaar = (v: unknown) => {
+    const d = text(v).replace(/\D/g, "");
+    if (!d) return "";
+    // spaced, so a spreadsheet keeps it as written instead of reading a number
+    return trusted ? (d.match(/.{1,4}/g) ?? []).join(" ") : `XXXX XXXX ${d.slice(-4)}`;
+  };
+
+  const PARENTS = [["father", "Father"], ["mother", "Mother"], ["guardian", "Guardian"]] as const;
+
+  const rows: ReportRow[] = found.map((r) => {
+    const row: ReportRow = {
+      enrollment_no: text(r.enrollment_no), student: text(r.student),
+      photo: file(r.photo_media_id),
+      class_name: text(r.class_name), section: text(r.section), roll_no: text(r.roll_no),
+      center_name: text(r.center_name), status: text(r.status), source: text(r.source),
+      admission_date: text(r.admission_text), admission_no: text(r.admission_no),
+      registration_no: text(r.registration_no),
+      gender: text(r.gender), dob: text(r.dob_text), age: text(r.age),
+      place_of_birth: text(r.place_of_birth), blood_group: text(r.blood_group),
+      nationality: text(r.nationality), religion: text(r.religion), caste: text(r.caste),
+      category: text(r.category), medium: text(r.medium),
+      aadhaar_number: aadhaar(r.aadhaar_number), aadhaar_card: paper(r.aadhaar_media_id),
+      apaar_id: text(r.apaar_id), birth_certificate_number: text(r.birth_certificate_number),
+      birth_certificate: paper(r.birth_certificate_media_id),
+      has_disability: yesNo(r.has_disability), disability_details: text(r.disability_details),
+      transport_mode: text(r.transport_mode),
+      primary_phone: text(r.primary_phone), whatsapp_number: text(r.whatsapp_number),
+      alt_phone: text(r.alt_phone), email: text(r.email), house_block: text(r.house_block),
+      address: text(r.address), pincode: text(r.pincode), city: text(r.city),
+      state: text(r.state), country: text(r.country),
+    };
+    for (const [k] of PARENTS) {
+      const occupation = r[`${k}_occupation`];
+      const other = r[`${k}_occupation_other`];
+      row[`${k}_name`] = text(r[`${k}_name`]);
+      row[`${k}_photo`] = file(r[`${k}_photo_media_id`]);
+      row[`${k}_qualification`] = text(r[`${k}_qualification`]);
+      row[`${k}_occupation`] = occupation === "Other" && other ? `Other — ${other}` : text(occupation);
+      row[`${k}_income`] = text(r[`${k}_income`]);
+      row[`${k}_mobile`] = text(r[`${k}_mobile`]);
+      row[`${k}_email`] = text(r[`${k}_email`]);
+      row[`${k}_aadhaar_number`] = aadhaar(r[`${k}_aadhaar_number`]);
+      row[`${k}_aadhaar_card`] = paper(r[`${k}_aadhaar_media_id`]);
+      row[`${k}_residential_address`] = text(r[`${k}_residential_address`]);
+      row[`${k}_official_address`] = text(r[`${k}_official_address`]);
+    }
+    Object.assign(row, {
+      is_rte: yesNo(r.is_rte), rte_application_no: text(r.rte_application_no),
+      is_bpl: yesNo(r.is_bpl), udise: yesNo(r.udise),
+      dob_application_no: text(r.dob_application_no), samagra_id: text(r.samagra_id),
+      reference: text(r.reference), tc_date: text(r.tc_text),
+      dropout_date: text(r.dropout_text), dropout_reason: text(r.dropout_reason),
+      legacy_student_id: text(r.legacy_student_id), notes: text(r.notes),
+      attendance_pct: r.attendance_pct === null ? null : Number(r.attendance_pct),
+    });
+    return row;
+  });
+
+  const col = (key: string, label: string, width = 16, more: Partial<ReportColumn> = {}) =>
+    ({ key, label, width, ...more });
+  const photo = (key: string, label: string) => col(key, label, 14, { media: "photo" });
+  const doc = (key: string, label: string) => col(key, label, 18, { media: "file" });
+  const wide = (key: string, label: string) => col(key, label, 32, { long: true });
+
   return {
     title: "Student roster",
-    subtitle: "Everyone enrolled in the selected session",
+    subtitle: "Everyone enrolled in the selected session. Photo and document links open "
+      + "after signing in to Pehchaan."
+      + (trusted ? "" : " Aadhaar numbers are shortened and identity papers are not linked."),
     columns: [
-      { key: "enrollment_no", label: "Enrolment No", width: 16 },
-      { key: "student", label: "Student", width: 26 },
-      { key: "class_name", label: "Class", width: 12 },
-      { key: "section", label: "Section", width: 9 },
-      { key: "transport_mode", label: "Transport", width: 12 },
-      { key: "center_name", label: "Centre", width: 18 },
-      { key: "gender", label: "Gender", width: 10 },
-      { key: "dob", label: "Date of birth", width: 14 },
-      { key: "father_name", label: "Father", width: 22 },
-      { key: "mother_name", label: "Mother", width: 22 },
-      { key: "primary_phone", label: "Phone", width: 14 },
-      { key: "alt_phone", label: "Alternate No", width: 14 },
-      { key: "age", label: "Age", numeric: true, width: 6 },
-      { key: "address", label: "Address", width: 30 },
-      { key: "admission_date", label: "Admitted", width: 13 },
-      { key: "source", label: "Admission type", width: 16 },
-      { key: "status", label: "Status", width: 12 },
-      { key: "attendance_pct", label: "Attendance %", numeric: true, width: 14 },
+      col("enrollment_no", "Enrolment No"), col("student", "Student", 26),
+      photo("photo", "Student photo"),
+      col("class_name", "Class", 12), col("section", "Section", 9), col("roll_no", "Roll No", 9),
+      col("center_name", "Centre", 18), col("status", "Status", 12),
+      col("source", "Admission type"), col("admission_date", "Admitted", 13),
+      col("admission_no", "Admission No"), col("registration_no", "Registration No"),
+      col("gender", "Gender", 10), col("dob", "Date of birth", 14),
+      col("age", "Age", 6, { numeric: true }),
+      col("place_of_birth", "Place of birth"), col("blood_group", "Blood group", 11),
+      col("nationality", "Nationality", 12), col("religion", "Religion", 12),
+      col("caste", "Caste", 12), col("category", "Category", 11), col("medium", "Medium", 12),
+      col("aadhaar_number", "Student Aadhaar No", 19), doc("aadhaar_card", "Student Aadhaar card"),
+      col("apaar_id", "APAAR ID"), col("birth_certificate_number", "Birth certificate No", 20),
+      doc("birth_certificate", "Birth certificate"),
+      col("has_disability", "Disability", 11), wide("disability_details", "Disability details"),
+      col("transport_mode", "Transport", 12),
+      col("primary_phone", "Phone", 14), col("whatsapp_number", "WhatsApp", 14),
+      col("alt_phone", "Alternate No", 14), col("email", "Email", 22),
+      col("house_block", "House / block"), wide("address", "Address"),
+      col("pincode", "Pincode", 10), col("city", "City", 14), col("state", "State", 14),
+      col("country", "Country", 12),
+      ...PARENTS.flatMap(([k, who]) => [
+        col(`${k}_name`, who, 22), photo(`${k}_photo`, `${who} photo`),
+        col(`${k}_qualification`, `${who} qualification`),
+        col(`${k}_occupation`, `${who} occupation`),
+        col(`${k}_income`, `${who} annual income`),
+        col(`${k}_mobile`, `${who} mobile`, 14), col(`${k}_email`, `${who} email`, 22),
+        col(`${k}_aadhaar_number`, `${who} Aadhaar No`, 19),
+        doc(`${k}_aadhaar_card`, `${who} Aadhaar card`),
+        wide(`${k}_residential_address`, `${who} residential address`),
+        wide(`${k}_official_address`, `${who} official address`),
+      ]),
+      col("is_rte", "RTE student", 11), col("rte_application_no", "RTE application No", 19),
+      col("is_bpl", "BPL family", 11), col("udise", "UDISE", 9),
+      col("dob_application_no", "DOB application No", 19), col("samagra_id", "Samagra ID"),
+      col("reference", "Referred by"), col("tc_date", "Transfer certificate", 18),
+      col("dropout_date", "Left on", 13), wide("dropout_reason", "Reason for leaving"),
+      col("legacy_student_id", "Previous roster ID", 18), wide("notes", "Notes"),
+      col("attendance_pct", "Attendance %", 14, { numeric: true }),
     ],
     rows,
   };

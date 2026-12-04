@@ -11,11 +11,20 @@ export const dynamic = "force-dynamic";
  * uploaded the file; not to every account that can sign in.
  */
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const user = await getSession();
-  if (!user) return new NextResponse("Unauthorized", { status: 401 });
+  if (!user) {
+    // someone following a link from a downloaded report: say what to do
+    if (!req.headers.get("accept")?.includes("text/html"))
+      return new NextResponse("Unauthorized", { status: 401 });
+    return new NextResponse(
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+      + '<title>Sign in · Pehchaan</title><body style="font-family:sans-serif;padding:2rem">'
+      + '<p>Please <a href="/login">sign in to Pehchaan</a>, then open the link again.</p>',
+      { status: 401, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  }
 
   const { id } = await params;
   const row = await one<{ mime: string; bytes: Buffer; uploaded_by: number | null }>(

@@ -235,7 +235,8 @@ export const REPORTS: ReportMeta[] = [
     label: "Student roster",
     group: "Students",
     description:
-      "The full list with enrolment number, class, parents, phone, admission date and attendance so far.",
+      "Every admission detail for each child — photographs, Aadhaar, birth certificate, father, "
+      + "mother and guardian — with links to the uploaded files.",
     filters: ["center", "class", "session"],
   },
   {

@@ -16,6 +16,17 @@ import { humanError } from "@/lib/human-error";
 
 const PREVIEW_ROWS = 60;
 
+/** An uploaded photograph or scan: the picture itself, or a link to open the file. */
+function FileCell({ kind, value, label }: { kind: "photo" | "file"; value: string; label: string }) {
+  if (!value.startsWith("/")) return <>{value}</>;
+  if (kind === "photo")
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={value} alt={label} loading="lazy" width={48} height={48}
+      className="h-12 w-12 min-w-12 cursor-zoom-in rounded-[8px] object-cover" />;
+  return <a href={value} target="_blank" rel="noreferrer"
+    className="whitespace-nowrap text-[var(--brand)] underline">Open file</a>;
+}
+
 export default async function ReportsPage({
   searchParams,
 }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -158,9 +169,12 @@ export default async function ReportsPage({
                       {result.columns.map((c) => (
                         <td key={c.key}
                           className={c.numeric ? "whitespace-nowrap text-right tabular-nums"
-                            : c.long ? "min-w-[280px] whitespace-pre-wrap" : ""}>
+                            : c.long ? "min-w-[280px] whitespace-pre-wrap"
+                            // a very wide report scrolls sideways; wrapping it only makes tall rows
+                            : result.columns.length > 40 ? "whitespace-nowrap" : ""}>
                           {row[c.key] === null || row[c.key] === undefined || row[c.key] === ""
                             ? <span className="text-[var(--faint)]">—</span>
+                            : c.media ? <FileCell kind={c.media} value={String(row[c.key])} label={c.label} />
                             : String(row[c.key])}
                         </td>
                       ))}
