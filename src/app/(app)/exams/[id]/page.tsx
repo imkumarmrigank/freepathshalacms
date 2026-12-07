@@ -7,6 +7,9 @@ import { EXAM_TYPE_LABEL, grade, percentage } from "@/lib/exam-meta";
 import MarksSheet, { type MarkRow } from "./MarksSheet";
 import PublishToggle from "./PublishToggle";
 import EditExam from "./EditExam";
+import PairSheet, { type PairRow } from "./PairSheet";
+import { partnerOf } from "@/lib/exam-pair";
+import { splitPaper } from "@/lib/exam-meta";
 import { isGlobalRole, isTeaching } from "@/lib/roles";
 
 export default async function ExamPage({ params }: { params: Promise<{ id: string }> }) {
@@ -66,11 +69,39 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
     [examId, exam.session_id, exam.class_level_id, exam.center_id],
   );
 
-  const max = Number(exam.max_marks);
-  const pass = exam.pass_marks === null ? null : Number(exam.pass_marks);
-  const scored = rows
-    .filter((r) => !r.is_absent && r.marks_obtained !== null)
-    .map((r) => Number(r.marks_obtained));
+  // a written paper with an oral half (or the other way round) is entered on one
+  // screen; the figures at the top are then for the subject as a whole
+  const partner = await partnerOf(examId);
+  const split = splitPaper(exam.subject);
+  const writtenFirst = split.part === "Written";
+  const pair = partner ? {
+    writtenId: writtenFirst ? exam.id : partner.id,
+    oralId: writtenFirst ? partner.id : exam.id,
+    writtenMax: Number(writtenFirst ? exam.max_marks : partner.max_marks),
+    oralMax: Number(writtenFirst ? partner.max_marks : exam.max_marks),
+  } : null;
+  const pairRows = pair ? await query<PairRow>(
+    `SELECT s.id AS student_id, s.enrollment_no, s.first_name, s.last_name, e.roll_no,
+            w.marks_obtained AS written, o.marks_obtained AS oral,
+            (COALESCE(w.is_absent, FALSE) OR COALESCE(o.is_absent, FALSE)) AS is_absent
+       FROM enrollments e
+       JOIN students s ON s.id = e.student_id
+       LEFT JOIN exam_marks w ON w.exam_id = $1 AND w.student_id = s.id
+       LEFT JOIN exam_marks o ON o.exam_id = $2 AND o.student_id = s.id
+      WHERE e.session_id = $3 AND e.class_level_id = $4 AND e.center_id = $5
+        AND e.status = 'active' AND s.status = 'active'
+      ORDER BY e.roll_no NULLS LAST, s.first_name`,
+    [pair.writtenId, pair.oralId, exam.session_id, exam.class_level_id, exam.center_id],
+  ) : [];
+
+  const max = pair ? pair.writtenMax + pair.oralMax : Number(exam.max_marks);
+  const pass = pair || exam.pass_marks === null ? null : Number(exam.pass_marks);
+  const scored = pair
+    ? pairRows.filter((r) => !r.is_absent && (r.written !== null || r.oral !== null))
+        .map((r) => Number(r.written ?? 0) + Number(r.oral ?? 0))
+    : rows
+      .filter((r) => !r.is_absent && r.marks_obtained !== null)
+      .map((r) => Number(r.marks_obtained));
 
   const avg = scored.length ? scored.reduce((a, b) => a + b, 0) / scored.length : null;
   const highest = scored.length ? Math.max(...scored) : null;
@@ -80,7 +111,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader
         title={exam.title}
-        subtitle={`${exam.subject} · ${EXAM_TYPE_LABEL[exam.exam_type] ?? exam.exam_type} · ${
+        subtitle={`${pair ? `${split.base} (Written + Oral)` : exam.subject} · ${EXAM_TYPE_LABEL[exam.exam_type] ?? exam.exam_type} · ${
           exam.class_name} · ${exam.center_name} · ${fmtDate(exam.exam_date)}`}
         back={{ href: "/exams", label: "Tests and marks" }}
         right={
@@ -133,6 +164,9 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
           <Empty title="No students in this class"
             hint="Nobody is enrolled in this class for the selected centre and session." />
         </Card>
+      ) : pair ? (
+        <PairSheet rows={pairRows} subject={split.base} {...pair}
+          readOnly={!canEdit || exam.status === "published"} />
       ) : (
         <MarksSheet rows={rows} examId={exam.id} maxMarks={max} passMarks={pass}
           readOnly={!canEdit || exam.status === "published"} />

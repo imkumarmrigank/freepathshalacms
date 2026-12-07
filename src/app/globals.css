@@ -473,3 +473,8 @@ button.nav-item {
   display: block; font-style: normal; font-size: 0.75rem;
   color: var(--muted); margin-top: 0.0625rem;
 }
+
+/* marks entry with several boxes a row: room for them on a phone */
+@media (max-width: 640px) {
+  table.tbl-tight thead th, table.tbl-tight tbody td { padding-left: 0.4rem; padding-right: 0.4rem; }
+}

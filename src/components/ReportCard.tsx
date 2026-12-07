@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import Brand from "@/components/Brand";
 import { fmtDate, fullName } from "@/lib/format";
-import { conductLabel, grade, percentage } from "@/lib/exam-meta";
+import { conductLabel, grade, orderSubjects, percentage, splitPaper } from "@/lib/exam-meta";
 import type { ReportCardData } from "@/lib/report-card";
 import RecoveredMark from "@/components/Recovered";
 
@@ -44,10 +44,14 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
   // carries its own maximum because the terms are not marked on one scale — a
   // monthly is out of 10 and the August final out of 50, and a bare "39" would
   // mean nothing without knowing which.
-  const subjects: string[] = [];
+  const found: string[] = [];
   for (const t of graded) {
-    for (const p of t.papers) if (!subjects.includes(p.subject)) subjects.push(p.subject);
+    for (const p of t.papers) if (!found.includes(p.subject)) found.push(p.subject);
   }
+  // each subject's written paper, then its oral, then the two added together
+  const subjects = orderSubjects(found);
+  const hasPair = (base: string) =>
+    subjects.includes(`${base} (Written)`) && subjects.includes(`${base} (Oral)`);
 
   return (
     <div className="sheet report-sheet card card-pad bg-white"
@@ -143,8 +147,12 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
                 </tr>
               </thead>
               <tbody>
-                {subjects.map((sub) => (
-                  <tr key={sub}>
+                {subjects.map((sub) => {
+                  const { base, part } = splitPaper(sub);
+                  const closesPair = part === "Oral" && hasPair(base);
+                  return (
+                  <Fragment key={sub}>
+                  <tr>
                     <td className={`${cell} whitespace-nowrap`}>{sub}</td>
                     {graded.map((t) => {
                       const p = t.papers.find((x) => x.subject === sub);
@@ -170,7 +178,41 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
                       );
                     })}
                   </tr>
-                ))}
+                  {closesPair && (
+                    <tr className="bg-[#fafaff]">
+                      <td className={`${cell} whitespace-nowrap font-medium`}>{base} total</td>
+                      {graded.map((t) => {
+                        const two = t.papers.filter((x) =>
+                          x.subject === `${base} (Written)` || x.subject === `${base} (Oral)`);
+                        if (two.length === 0)
+                          return (
+                            <Fragment key={t.key}>
+                              <td className={`${cell} border-l-2 border-l-[#d4d4e0] text-right`}>—</td>
+                              <td className={`${cell} text-right`}>—</td>
+                              <td className={`${cell} text-right`}>—</td>
+                            </Fragment>
+                          );
+                        const tmax = two.reduce((n, x) => n + x.max, 0);
+                        const got = two.filter((x) => x.obtained !== null);
+                        const tobt = got.reduce((n, x) => n + (x.obtained ?? 0), 0);
+                        const absentAll = two.every((x) => x.isAbsent);
+                        return (
+                          <Fragment key={t.key}>
+                            <td className={`${cell} border-l-2 border-l-[#d4d4e0] text-right font-medium tabular-nums`}>{tmax}</td>
+                            <td className={`${cell} text-right font-medium tabular-nums`}>
+                              {absentAll ? "Ab" : got.length ? tobt : "—"}
+                            </td>
+                            <td className={`${cell} text-right font-medium tabular-nums`}>
+                              {got.length ? `${percentage(tobt, tmax)}%` : "—"}
+                            </td>
+                          </Fragment>
+                        );
+                      })}
+                    </tr>
+                  )}
+                  </Fragment>
+                  );
+                })}
                 <tr className="bg-[#fafaff] font-semibold">
                   <td className={cell}>Total</td>
                   {graded.map((t) => {

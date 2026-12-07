@@ -189,3 +189,38 @@ export function conductLabel(obtained: number | null, max: number) {
   if (pct >= 50) return "Fair";
   return "Needs attention";
 }
+
+// ── Written and oral halves of one subject ───────────────────────────────────
+// "Hindi (Written)" and "Hindi (Oral)" are two papers, each with its own
+// maximum, so every report adds them up correctly. They are entered on one
+// screen and shown next to each other on the progress report.
+
+export type PaperPart = "Written" | "Oral";
+
+export function splitPaper(subject: string): { base: string; part: PaperPart | null } {
+  const m = subject.trim().match(/^(.*?)\s*\((Written|Oral)\)$/i);
+  if (!m) return { base: subject.trim(), part: null };
+  return { base: m[1].trim(), part: m[2].toLowerCase() === "oral" ? "Oral" : "Written" };
+}
+
+/** The other half's subject name: Hindi (Written) -> Hindi (Oral). */
+export function partnerSubject(subject: string): string | null {
+  const { base, part } = splitPaper(subject);
+  if (!part) return null;
+  return `${base} (${part === "Written" ? "Oral" : "Written"})`;
+}
+
+const SUBJECT_ORDER = ["hindi", "english", "maths", "evs", "gk", "general knowledge", "drawing", "poem"];
+
+/** Subjects in the order of the marks sheet, each written paper before its oral. */
+export function orderSubjects(subjects: string[]): string[] {
+  const rank = (s: string) => {
+    const { base, part } = splitPaper(s);
+    const i = SUBJECT_ORDER.indexOf(base.toLowerCase());
+    return [i < 0 ? SUBJECT_ORDER.length : i, base.toLowerCase(), part === "Oral" ? 1 : 0] as const;
+  };
+  return [...subjects].sort((a, b) => {
+    const x = rank(a), y = rank(b);
+    return x[0] - y[0] || x[1].localeCompare(y[1]) || x[2] - y[2];
+  });
+}

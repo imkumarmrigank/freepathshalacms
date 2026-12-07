@@ -1,5 +1,5 @@
 import "server-only";
-import { query, tx } from "./db";
+import { one, query, tx } from "./db";
 import { currentSession } from "./queries";
 import { today } from "./format";
 import { MONTHS, monthlySubjectsFor, promotionalSubjectsFor } from "./exam-meta";
@@ -36,7 +36,12 @@ export async function ensureMonthExams(on = today()): Promise<number> {
 }
 
 async function create(ym: string): Promise<number> {
-  const session = await currentSession();
+  // the test belongs to the session whose dates take in the month, which in
+  // January is the new year's even before its promotion has been run
+  const first0 = `${ym}-01`;
+  const session = await one<{ id: number }>(
+    `SELECT id FROM academic_sessions WHERE $1 BETWEEN start_date AND end_date
+      ORDER BY sequence DESC LIMIT 1`, [first0]) ?? await currentSession();
   if (!session) return 0;
 
   const month = Number(ym.slice(5, 7));

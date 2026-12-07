@@ -7,6 +7,7 @@ import { one, query, tx } from "@/lib/db";
 import { currentSession } from "@/lib/queries";
 import { isGlobalRole, isTeaching } from "@/lib/roles";
 import { isMonth, isSettableExamType, monthlySubjectsFor, promotionalSubjectsFor } from "@/lib/exam-meta";
+import { partnerOf } from "@/lib/exam-pair";
 import { isCentreType } from "@/lib/centre-meta";
 import { humanError } from "@/lib/human-error";
 
@@ -326,8 +327,11 @@ export async function setExamStatus(_prev: unknown, form: FormData) {
   const denied = await assertCanTouchClass(user, exam.session_id, exam.class_level_id, exam.center_id);
   if (denied) return { error: denied };
 
-  await query("UPDATE exams SET status = $2 WHERE id = $1", [examId, status]);
+  // written and oral are one screen, so they are published or reopened together
+  const partner = await partnerOf(examId);
+  await query("UPDATE exams SET status = $2 WHERE id IN ($1, $3)", [examId, status, partner?.id ?? examId]);
   revalidatePath(`/exams/${examId}`);
+  if (partner) revalidatePath(`/exams/${partner.id}`);
   return { ok: status === "published" ? "Results published." : "Reopened for editing." };
 }
 
@@ -451,4 +455,104 @@ export async function deleteExam(_prev: unknown, form: FormData) {
   await query("DELETE FROM exams WHERE id = $1", [examId]);
   revalidatePath("/exams");
   redirect("/exams");
+}
+
+/**
+ * Written and oral marks from the one screen. Each box is checked against its
+ * own paper's maximum, and nothing is saved unless both halves are valid.
+ */
+export async function savePairMarks(_prev: unknown, form: FormData) {
+  const user = await requireUser();
+  const writtenId = Number(form.get("written_id"));
+  const oralId = Number(form.get("oral_id"));
+
+  const papers = await query<{
+    id: number; subject: string; center_id: number; class_level_id: number; session_id: number;
+    max_marks: string; status: string;
+  }>(
+    `SELECT id, subject, center_id, class_level_id, session_id, max_marks, status
+       FROM exams WHERE id IN ($1, $2)`, [writtenId, oralId]);
+  const written = papers.find((p) => p.id === writtenId);
+  const oral = papers.find((p) => p.id === oralId);
+  if (!written || !oral) return { error: "Test not found." };
+  const partner = await partnerOf(writtenId);
+  if (partner?.id !== oralId) return { error: "These two papers do not belong together." };
+  if (written.status === "published" || oral.status === "published")
+    return { error: "These results are published. Reopen the test to correct a mark." };
+
+  const denied = await assertCanTouchClass(user, written.session_id, written.class_level_id, written.center_id);
+  if (denied) return { error: denied };
+
+  type Entry = { studentId: number; marks: number | null; absent: boolean };
+  const read = (prefix: string, max: number, what: string): Entry[] | string => {
+    const out: Entry[] = [];
+    for (const [key, value] of form.entries()) {
+      if (!key.startsWith(prefix)) continue;
+      const studentId = Number(key.slice(prefix.length));
+      if (!studentId) continue;
+      if (form.get(`a_${studentId}`) === "on") { out.push({ studentId, marks: null, absent: true }); continue; }
+      const raw = String(value).trim();
+      if (raw === "") { out.push({ studentId, marks: null, absent: false }); continue; }
+      const marks = Number(raw);
+      if (!Number.isFinite(marks) || marks < 0) return `${what} marks must be a number of zero or more.`;
+      if (marks > max) return `${what} marks cannot be above the maximum of ${max}.`;
+      out.push({ studentId, marks, absent: false });
+    }
+    return out;
+  };
+  const w = read("w_", Number(written.max_marks), "Written");
+  if (typeof w === "string") return { error: w };
+  const o = read("o_", Number(oral.max_marks), "Oral");
+  if (typeof o === "string") return { error: o };
+  if (w.length + o.length === 0) return { error: "Nothing to save." };
+
+  let saved = 0, entered = 0;
+  try {
+    await tx(async (c) => {
+      const ids = [...new Set([...w, ...o].map((e) => e.studentId))];
+      const { rows } = await c.query<{ student_id: number; id: number }>(
+        `SELECT student_id, id FROM enrollments
+          WHERE student_id = ANY($1::bigint[]) AND session_id = $2
+            AND class_level_id = $3 AND center_id = $4`,
+        [ids, written.session_id, written.class_level_id, written.center_id],
+      );
+      const enrollmentOf = new Map(rows.map((r) => [r.student_id, r.id]));
+      const done = new Set<number>();
+      const filled = new Set<number>();
+      for (const [examId, entries] of [[writtenId, w], [oralId, o]] as const) {
+        for (const e of entries) {
+          const enrollmentId = enrollmentOf.get(e.studentId);
+          if (!enrollmentId) continue;
+          await c.query(
+            `INSERT INTO exam_marks
+               (exam_id, student_id, enrollment_id, marks_obtained, is_absent, entered_by, entered_at)
+             VALUES ($1,$2,$3,$4,$5,$6, now())
+             ON CONFLICT (exam_id, student_id) DO UPDATE
+               SET marks_obtained = EXCLUDED.marks_obtained,
+                   is_absent = EXCLUDED.is_absent,
+                   enrollment_id = EXCLUDED.enrollment_id,
+                   entered_by = EXCLUDED.entered_by,
+                   entered_at = now()`,
+            [examId, e.studentId, enrollmentId, e.marks, e.absent, user.uid],
+          );
+          done.add(e.studentId);
+          if (e.absent || e.marks !== null) filled.add(e.studentId);
+        }
+      }
+      saved = done.size;
+      entered = filled.size;
+    });
+  } catch (err) {
+    return { error: humanError(err, "Could not save the marks.") };
+  }
+
+  if (saved === 0) return { error: "Nothing was saved — the roster no longer matches this class." };
+  revalidatePath(`/exams/${writtenId}`);
+  revalidatePath(`/exams/${oralId}`);
+  revalidatePath("/exams");
+  const empty = saved - entered;
+  return {
+    ok: `Written and oral marks saved: ${entered} student${entered === 1 ? "" : "s"} entered`
+      + (empty ? `, ${empty} still empty.` : "."),
+  };
 }
