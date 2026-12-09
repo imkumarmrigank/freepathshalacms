@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import Brand from "@/components/Brand";
 import { fmtDate, fullName } from "@/lib/format";
-import { conductLabel, grade, orderSubjects, percentage, splitPaper } from "@/lib/exam-meta";
+import { conductLabel, grade, orderSubjects, percentage, splitPaper, usesNewMarking } from "@/lib/exam-meta";
 import type { ReportCardData } from "@/lib/report-card";
 import RecoveredMark from "@/components/Recovered";
 
@@ -49,7 +49,8 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
     for (const p of t.papers) if (!found.includes(p.subject)) found.push(p.subject);
   }
   // each subject's written paper, then its oral, then the two added together
-  const subjects = orderSubjects(found);
+  const newScheme = graded.some((t) => usesNewMarking(t.date));
+  const subjects = newScheme ? orderSubjects(found) : found;
   const hasPair = (base: string) =>
     subjects.includes(`${base} (Written)`) && subjects.includes(`${base} (Oral)`);
 
@@ -149,7 +150,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
               <tbody>
                 {subjects.map((sub) => {
                   const { base, part } = splitPaper(sub);
-                  const closesPair = part === "Oral" && hasPair(base);
+                  const closesPair = newScheme && part === "Oral" && hasPair(base);
                   return (
                   <Fragment key={sub}>
                   <tr>
@@ -184,7 +185,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
                       {graded.map((t) => {
                         const two = t.papers.filter((x) =>
                           x.subject === `${base} (Written)` || x.subject === `${base} (Oral)`);
-                        if (two.length === 0)
+                        if (two.length === 0 || !usesNewMarking(t.date))
                           return (
                             <Fragment key={t.key}>
                               <td className={`${cell} border-l-2 border-l-[#d4d4e0] text-right`}>—</td>

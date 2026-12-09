@@ -195,6 +195,14 @@ export function conductLabel(obtained: number | null, max: number) {
 // maximum, so every report adds them up correctly. They are entered on one
 // screen and shown next to each other on the progress report.
 
+/**
+ * The Written + Oral entry screen and the subject totals on the progress report
+ * apply to tests dated from this day; everything earlier stays as it was.
+ */
+export const NEW_MARKING_FROM = "2027-01-01";
+export const usesNewMarking = (examDate: string | null | undefined) =>
+  Boolean(examDate) && String(examDate).slice(0, 10) >= NEW_MARKING_FROM;
+
 export type PaperPart = "Written" | "Oral";
 
 export function splitPaper(subject: string): { base: string; part: PaperPart | null } {
