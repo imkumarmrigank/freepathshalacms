@@ -19,7 +19,7 @@ export default function BirthdayToast({ kids }: { kids: BirthdayKid[] }) {
   return (
     <div
       role="status"
-      className="fixed bottom-[5.5rem] right-4 z-50 w-[min(340px,calc(100vw-2rem))] rounded-[12px] border border-[#fde68a] bg-[#fffbeb] shadow-lg lg:bottom-4"
+      className="no-print fixed bottom-[5.5rem] right-4 z-50 w-[min(340px,calc(100vw-2rem))] rounded-[12px] border border-[#fde68a] bg-[#fffbeb] shadow-lg lg:bottom-4"
     >
       <div className="flex items-start gap-3 px-4 py-3">
         <span className="mt-0.5 text-[22px] leading-none select-none">🎂</span>

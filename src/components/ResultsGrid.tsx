@@ -130,7 +130,7 @@ export default function ResultsGrid({
     if (!p) return "—";
     if (p.isAbsent) return "Ab";
     if (p.obtained === null) return <span className="text-[var(--faint)]">—</span>;
-    return <>{p.obtained}{p.max !== usualHere && <span className="text-[var(--faint)]"> / {p.max}</span>}</>;
+    return <>{p.obtained}{p.max !== usualHere && <span className="text-[var(--faint)]">/{p.max}</span>}</>;
   };
   const short = (name: string, m: number | null) => (m === null ? name : `${name} (${m})`);
   const left = "border-l-2 border-l-[#d4d4e0]";
@@ -198,10 +198,10 @@ export default function ResultsGrid({
                     <td className={`${cell} whitespace-nowrap text-right tabular-nums ${failed(o) ? "text-[var(--bad)]" : ""}`}>
                       {mark(o, u.O)}
                     </td>
-                    <td className={`${cell} text-right font-medium tabular-nums ${failed(one) ? "text-[var(--bad)]" : ""}`}>
+                    <td className={`${cell} whitespace-nowrap text-right font-medium tabular-nums ${failed(one) ? "text-[var(--bad)]" : ""}`}>
                       {absentAll ? "Ab"
                         : got.length
-                          ? <>{tobt}{tmax !== u.T && <span className="font-normal text-[var(--faint)]"> / {tmax}</span>}</>
+                          ? <>{tobt}{tmax !== u.T && <span className="font-normal text-[var(--faint)]">/{tmax}</span>}</>
                           : <span className="text-[var(--faint)]">—</span>}
                     </td>
                   </Fragment>

@@ -112,7 +112,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
       </div>
 
       {/* ---------------------------------------------------------------- results */}
-      <h2 className="rc-h2 mb-2 mt-6 text-[14px] font-semibold">Test results</h2>
+      <h2 className="rc-h2 rc-results-h mb-2 mt-6 text-[14px] font-semibold">Test results</h2>
       {!anyGraded ? (
         <p className="rounded-[9px] bg-[#fafaff] px-3.5 py-3 text-[13px] text-[var(--muted)]">
           No test results have been recorded for this session yet.
