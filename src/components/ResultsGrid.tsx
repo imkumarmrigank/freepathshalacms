@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { fmtDate } from "@/lib/format";
-import { grade, orderSubjects, percentage, splitPaper, usesNewMarking } from "@/lib/exam-meta";
+import { grade, orderSubjects, percentage } from "@/lib/exam-meta";
+import type { Paper } from "@/lib/report-card";
 import type { TestBlock } from "@/lib/report-card";
 
 const cell = "border border-[#e5e7eb] px-2.5 py-1.5";
@@ -14,14 +15,31 @@ const headCell =
  */
 export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
   const graded = tests;
-  const found: string[] = [];
-  for (const t of graded) {
-    for (const p of t.papers) if (!found.includes(p.subject)) found.push(p.subject);
+  // one row per subject: Hindi (Written) and Hindi (Oral) share the Hindi row,
+  // each in its own box, with the two added together beside them
+  // GK and General Knowledge are the same subject, written both ways over the years
+  const canon = (subject: string) => {
+    // "Hindi (Written)", and the older "Hindi Oral" with no brackets
+    const m = subject.trim().match(/^(.*?)\s*(?:\(\s*(written|oral)\s*\)|\s(written|oral))$/i);
+    const base = (m ? m[1] : subject).trim();
+    const raw = (m?.[2] ?? m?.[3] ?? "").toLowerCase();
+    const part = raw === "oral" ? "Oral" : raw === "written" ? "Written" : null;
+    return { base: base.toLowerCase() === "general knowledge" ? "GK" : base, part };
+  };
+  const bases: string[] = [];
+  for (const sub of orderSubjects(graded.flatMap((t) => t.papers.map((p) => p.subject)))) {
+    const { base } = canon(sub);
+    if (!bases.includes(base)) bases.push(base);
   }
-  const newScheme = graded.some((t) => usesNewMarking(t.date));
-  const subjects = newScheme ? orderSubjects(found) : found;
-  const hasPair = (base: string) =>
-    subjects.includes(`${base} (Written)`) && subjects.includes(`${base} (Oral)`);
+
+  const box = (p: Paper | undefined) => {
+    if (!p) return "—";
+    if (p.isAbsent) return "Ab";
+    if (p.obtained === null) return <span className="text-[var(--faint)]">—</span>;
+    return <>{p.obtained}<span className="text-[var(--faint)]"> / {p.max}</span></>;
+  };
+  const failed = (p: Paper | undefined) =>
+    Boolean(p && p.pass !== null && p.obtained !== null && p.obtained < p.pass);
 
   return (
     <div className="overflow-x-auto">
@@ -42,95 +60,68 @@ export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
           <tr className="bg-[#fafaff]">
             {graded.map((t) => (
               <Fragment key={t.key}>
-                <th className={`${headCell} border-l-2 border-l-[#d4d4e0] text-right`}>Max</th>
-                <th className={`${headCell} text-right`}>Obt</th>
-                <th className={`${headCell} text-right`}>%</th>
+                <th className={`${headCell} border-l-2 border-l-[#d4d4e0] text-right`}>Written</th>
+                <th className={`${headCell} text-right`}>Oral</th>
+                <th className={`${headCell} text-right`}>Total</th>
               </Fragment>
             ))}
           </tr>
         </thead>
         <tbody>
-          {subjects.map((sub) => {
-            const { base, part } = splitPaper(sub);
-            const closesPair = newScheme && part === "Oral" && hasPair(base);
-            return (
-            <Fragment key={sub}>
-            <tr>
-              <td className={`${cell} whitespace-nowrap`}>{sub}</td>
+          {bases.map((base) => (
+            <tr key={base}>
+              <td className={`${cell} whitespace-nowrap`}>{base}</td>
               {graded.map((t) => {
-                const p = t.papers.find((x) => x.subject === sub);
-                const pct = p && p.obtained !== null ? percentage(p.obtained, p.max) : null;
-                const failed = p && p.pass !== null && p.obtained !== null
-                  && p.obtained < p.pass;
+                const mine = t.papers.filter((x) => canon(x.subject).base === base);
+                const one = mine.find((x) => canon(x.subject).part === null);
+                const w = mine.find((x) => canon(x.subject).part === "Written");
+                const o = mine.find((x) => canon(x.subject).part === "Oral");
+                const parts = [one, w, o].filter((x): x is Paper => Boolean(x));
+                const left = "border-l-2 border-l-[#d4d4e0]";
+                if (parts.length === 0)
+                  return (
+                    <Fragment key={t.key}>
+                      <td className={`${cell} ${left} text-right`}>—</td>
+                      <td className={`${cell} text-right`}>—</td>
+                      <td className={`${cell} text-right`}>—</td>
+                    </Fragment>
+                  );
+                const tmax = parts.reduce((n, x) => n + x.max, 0);
+                const got = parts.filter((x) => x.obtained !== null);
+                const tobt = got.reduce((n, x) => n + (x.obtained ?? 0), 0);
+                const absentAll = parts.every((x) => x.isAbsent);
+                const pct = got.length ? percentage(tobt, tmax) : null;
                 return (
                   <Fragment key={t.key}>
-                    <td className={`${cell} border-l-2 border-l-[#d4d4e0] text-right tabular-nums`}>
-                      {p ? p.max : "—"}
+                    <td className={`${cell} ${left} whitespace-nowrap text-right tabular-nums ${failed(w) ? "text-[var(--bad)]" : ""}`}>
+                      {w ? box(w) : "—"}
                     </td>
-                    <td className={`${cell} text-right tabular-nums ${failed ? "text-[var(--bad)]" : ""}`}>
-                      {!p ? "—"
-                        : p.isAbsent ? "Ab"
-                        : p.obtained === null
-                          ? <span className="text-[var(--faint)]">—</span>
-                          : p.obtained}
+                    <td className={`${cell} whitespace-nowrap text-right tabular-nums ${failed(o) ? "text-[var(--bad)]" : ""}`}>
+                      {o ? box(o) : "—"}
                     </td>
-                    <td className={`${cell} text-right tabular-nums`}>
-                      {pct === null ? "—" : `${pct}%`}
+                    <td className={`${cell} whitespace-nowrap text-right font-medium tabular-nums ${failed(one) ? "text-[var(--bad)]" : ""}`}>
+                      {absentAll ? "Ab"
+                        : got.length
+                          ? <>{tobt}<span className="font-normal text-[var(--faint)]"> / {tmax}</span>
+                              {pct !== null && <span className="block text-[10.5px] font-normal text-[var(--muted)]">{pct}%</span>}</>
+                          : <span className="text-[var(--faint)]">—</span>}
                     </td>
                   </Fragment>
                 );
               })}
             </tr>
-            {closesPair && (
-              <tr className="bg-[#fafaff]">
-                <td className={`${cell} whitespace-nowrap font-medium`}>{base} total</td>
-                {graded.map((t) => {
-                  const two = t.papers.filter((x) =>
-                    x.subject === `${base} (Written)` || x.subject === `${base} (Oral)`);
-                  if (two.length === 0 || !usesNewMarking(t.date))
-                    return (
-                      <Fragment key={t.key}>
-                        <td className={`${cell} border-l-2 border-l-[#d4d4e0] text-right`}>—</td>
-                        <td className={`${cell} text-right`}>—</td>
-                        <td className={`${cell} text-right`}>—</td>
-                      </Fragment>
-                    );
-                  const tmax = two.reduce((n, x) => n + x.max, 0);
-                  const got = two.filter((x) => x.obtained !== null);
-                  const tobt = got.reduce((n, x) => n + (x.obtained ?? 0), 0);
-                  const absentAll = two.every((x) => x.isAbsent);
-                  return (
-                    <Fragment key={t.key}>
-                      <td className={`${cell} border-l-2 border-l-[#d4d4e0] text-right font-medium tabular-nums`}>{tmax}</td>
-                      <td className={`${cell} text-right font-medium tabular-nums`}>
-                        {absentAll ? "Ab" : got.length ? tobt : "—"}
-                      </td>
-                      <td className={`${cell} text-right font-medium tabular-nums`}>
-                        {got.length ? `${percentage(tobt, tmax)}%` : "—"}
-                      </td>
-                    </Fragment>
-                  );
-                })}
-              </tr>
-            )}
-            </Fragment>
-            );
-          })}
+          ))}
           <tr className="bg-[#fafaff] font-semibold">
             <td className={cell}>Total</td>
             {graded.map((t) => {
-              const pct = t.graded > 0 && t.max > 0
-                ? percentage(t.obtained, t.max) : null;
+              const pct = t.graded > 0 && t.max > 0 ? percentage(t.obtained, t.max) : null;
               return (
                 <Fragment key={t.key}>
-                  <td className={`${cell} border-l-2 border-l-[#d4d4e0] text-right tabular-nums`}>
-                    {t.graded > 0 ? t.max : "—"}
+                  <td colSpan={2} className={`${cell} border-l-2 border-l-[#d4d4e0] text-right text-[var(--muted)]`}>
+                    {pct === null ? "" : `${pct}%`}
                   </td>
                   <td className={`${cell} text-right tabular-nums`}>
-                    {t.graded > 0 ? t.obtained : "—"}
-                  </td>
-                  <td className={`${cell} text-right tabular-nums`}>
-                    {pct === null ? "—" : `${pct}%`}
+                    {t.graded > 0 ? <>{t.obtained}<span className="font-normal text-[var(--faint)]"> / {t.max}</span></> : "—"}
                   </td>
                 </Fragment>
               );
@@ -139,8 +130,7 @@ export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
           <tr>
             <td className={`${cell} text-[var(--muted)]`}>Grade</td>
             {graded.map((t) => {
-              const pct = t.graded > 0 && t.max > 0
-                ? percentage(t.obtained, t.max) : null;
+              const pct = t.graded > 0 && t.max > 0 ? percentage(t.obtained, t.max) : null;
               return (
                 <td key={t.key} colSpan={3}
                   className={`${cell} border-l-2 border-l-[#d4d4e0] text-right font-medium`}>
