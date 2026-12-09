@@ -1,4 +1,4 @@
-import { conductLabel, grade } from "@/lib/exam-meta";
+import { conductLabel } from "@/lib/exam-meta";
 import type { ReportCardData } from "@/lib/report-card";
 
 /** "Hindi (Written)" and "Hindi Oral" are the Hindi subject; GK and Maths have two names. */
@@ -10,7 +10,6 @@ function baseSubject(subject: string) {
 }
 
 const pctOf = (got: number, max: number) => (max > 0 ? (got / max) * 100 : 0);
-const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
  * A few plain-language remarks for the foot of the progress report, written
@@ -20,23 +19,23 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
  */
 export function autoRemarks(data: ReportCardData): string[] {
   const out: string[] = [];
+  const nm = data.student.first_name;
   const sat = data.tests.filter((t) => t.graded > 0 && t.max > 0);
   if (sat.length === 0) return out;
 
-  // ---- overall
+  // ---- overall: encouraging at every level, and no figures — the marks are in the table
   const overall = data.overallPct ?? 0;
-  if (overall >= 90) out.push(`Outstanding work this session (${round1(overall)}%, grade ${grade(overall)}). Keep it up.`);
-  else if (overall >= 75) out.push(`Very good performance (${round1(overall)}%, grade ${grade(overall)}).`);
-  else if (overall >= 60) out.push(`Good performance (${round1(overall)}%, grade ${grade(overall)}); steady practice can lift it further.`);
-  else if (overall >= 40) out.push(`Satisfactory (${round1(overall)}%, grade ${grade(overall)}); regular practice at home will help.`);
-  else out.push(`Needs extra support (${round1(overall)}%, grade ${grade(overall)}); regular practice at home and a word with the class teacher is advised.`);
+  if (overall >= 90) out.push("Outstanding work this session. Keep it up!");
+  else if (overall >= 75) out.push("Very good performance this session. Well done!");
+  else if (overall >= 60) out.push("Good effort this session; steady practice will take the results even higher.");
+  else if (overall >= 40) out.push(`${nm} is making steady progress; regular practice at home will help ${nm} shine even brighter.`);
+  else out.push(`${nm} is learning step by step; with regular practice at home and encouragement, the progress will come.`);
 
-  // ---- direction across the year
+  // ---- only good news about the direction of the marks
   if (sat.length >= 2) {
     const first = pctOf(sat[0].obtained, sat[0].max);
     const last = pctOf(sat[sat.length - 1].obtained, sat[sat.length - 1].max);
     if (last - first >= 10) out.push("Marks have improved over the year.");
-    else if (first - last >= 10) out.push("Marks have dipped since the earlier tests; needs attention.");
   }
 
   // ---- strongest and weakest subject, over every test
@@ -52,8 +51,8 @@ export function autoRemarks(data: ReportCardData): string[] {
     .sort((a, b) => b.pct - a.pct);
   if (ranked.length >= 2) {
     const best = ranked[0], worst = ranked[ranked.length - 1];
-    if (best.pct >= 60 && best.pct - worst.pct >= 10) out.push(`Strongest in ${best.name}.`);
-    if (worst.pct < 50 && best.pct - worst.pct >= 10) out.push(`Needs more practice in ${worst.name}.`);
+    if (best.pct >= 50 && best.pct - worst.pct >= 10) out.push(`Shows real strength in ${best.name}.`);
+    if (worst.pct < 60 && best.pct - worst.pct >= 10) out.push(`A little extra practice in ${worst.name} will help shine there too.`);
   }
 
   // ---- activities and conduct
@@ -71,14 +70,14 @@ export function autoRemarks(data: ReportCardData): string[] {
     else if (label === "Needs attention") weak.push(name);
   }
   if (strong.length) out.push(`Shows excellent involvement in ${strong.join(", ")}.`);
-  if (weak.length) out.push(`${weak.join(", ")} needs attention and encouragement.`);
+  if (weak.length) out.push(`${nm} is encouraged to take part even more in ${weak.join(", ")}.`);
 
   // ---- attendance
   const a = data.attendance.pct;
   if (a !== null && data.attendance.marked > 0) {
-    if (a >= 90) out.push(`Very regular in attendance (${round1(a)}%).`);
-    else if (a >= 75) out.push(`Attendance is satisfactory (${round1(a)}%).`);
-    else out.push(`Attendance is low (${round1(a)}%); coming to class every day will help the learning.`);
+    if (a >= 90) out.push("Very regular in attendance. Well done!");
+    else if (a >= 75) out.push("Good attendance; coming every day will help learning even more.");
+    else out.push("Regular attendance will help learning even more.");
   }
   return out;
 }
