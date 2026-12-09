@@ -16,6 +16,13 @@ const PROMOTIONAL_TERM: Record<number, string> = { 4: "T1", 8: "T2", 12: "T3" };
 /** "07 Dec" — the year is already in the heading of the report. */
 const shortDate = (d: string) => fmtDate(d).slice(0, 6);
 
+/** T1, T2 or T3 for the April, August and December tests; otherwise the test's own name. */
+export function termLabel(t: { title: string; date: string }): string {
+  const hit = MONTH_NAMES.findIndex((n) => new RegExp(`\\b${n}\\b`, "i").test(t.title));
+  const month = hit >= 0 ? hit + 1 : Number(t.date.slice(5, 7));
+  return PROMOTIONAL_TERM[month] ?? t.title;
+}
+
 type Slot = { key: string; test?: TestBlock; head: string; sub: string };
 
 /**
@@ -132,7 +139,7 @@ export default function ResultsGrid({
   const rows: Slot[][] = [slots];
 
   return (
-    <div>
+    <div className="rc-grid">
       {rows.map((row, ri) => (
       <div key={ri} className="overflow-x-auto break-inside-avoid">
       <table className="mb-4 w-full min-w-[1150px] table-fixed border-collapse text-[10px] print:min-w-0 print:text-[8px]">

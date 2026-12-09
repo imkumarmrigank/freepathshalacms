@@ -4,7 +4,10 @@ import { fmtDate, fullName } from "@/lib/format";
 import { conductLabel, grade } from "@/lib/exam-meta";
 import type { ReportCardData } from "@/lib/report-card";
 import RecoveredMark from "@/components/Recovered";
-import ResultsGrid from "@/components/ResultsGrid";
+import ResultsGrid, { termLabel } from "@/components/ResultsGrid";
+
+/** On paper the conduct list shows this many rows, to keep the card to one sheet. */
+const CO_ROWS_IN_PRINT = 4;
 
 const cell = "border border-[#e5e7eb] px-2.5 py-1.5";
 const headCell =
@@ -40,6 +43,8 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
   // made April and May disappear from a card and left the year looking shorter
   // than it was.
   const graded = tests;
+  const coCount = tests.reduce(
+    (n, t) => n + t.co.filter((p) => p.obtained !== null || p.isAbsent).length, 0);
 
   // Subjects down the page, every term across it, on one grid. Each cell
   // carries its own maximum because the terms are not marked on one scale — a
@@ -50,7 +55,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
     <div className="sheet report-sheet card card-pad bg-white"
       style={{ maxWidth: 1120, margin: "0 auto" }}>
       {/* ------------------------------------------------------------ letterhead */}
-      <div className="grid items-center gap-6 border-b-2 border-[var(--brand)] pb-4
+      <div className="rc-head grid items-center gap-6 border-b-2 border-[var(--brand)] pb-4
         [grid-template-columns:1fr_auto_1fr]">
         <Brand size="md" />
         {/* the title belongs between the two marks of identity, not under them */}
@@ -65,14 +70,14 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
           <div className="text-[11px] uppercase tracking-[0.08em]">
             Centre code {student.center_code}
           </div>
-          {centreLines.map((l) => <div key={l}>{l}</div>)}
-          {student.center_phone && <div>Phone: {student.center_phone}</div>}
+          {centreLines.map((l) => <div key={l} className="rc-extra">{l}</div>)}
+          {student.center_phone && <div className="rc-extra">Phone: {student.center_phone}</div>}
         </div>
       </div>
 
 
       {/* -------------------------------------------------------- student details */}
-      <div className="flex items-start gap-4">
+      <div className="rc-details flex items-start gap-4">
       <table className="w-full border-collapse text-[13px]">
         <tbody>
           {([
@@ -107,7 +112,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
       </div>
 
       {/* ---------------------------------------------------------------- results */}
-      <h2 className="mb-2 mt-6 text-[14px] font-semibold">Test results</h2>
+      <h2 className="rc-h2 mb-2 mt-6 text-[14px] font-semibold">Test results</h2>
       {!anyGraded ? (
         <p className="rounded-[9px] bg-[#fafaff] px-3.5 py-3 text-[13px] text-[var(--muted)]">
           No test results have been recorded for this session yet.
@@ -119,10 +124,10 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
       )}
 
       {/* ------------- the three summaries, side by side across the sheet ------- */}
-      <div className="mt-6 grid gap-5 md:grid-cols-3">
+      <div className="rc-summaries mt-6 grid gap-5 md:grid-cols-3">
         {/* --------------------------------------------------------- the year */}
         <div>
-          <h2 className="mb-2 text-[14px] font-semibold">Overall</h2>
+          <h2 className="rc-h2 mb-2 text-[14px] font-semibold">Overall</h2>
           <table className="w-full border-collapse text-[12.5px]">
             <tbody>
               <tr>
@@ -157,7 +162,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
 
         {/* ------------------------------------------- activities and conduct */}
         <div>
-          <h2 className="mb-2 text-[14px] font-semibold">Activities &amp; conduct</h2>
+          <h2 className="rc-h2 mb-2 text-[14px] font-semibold">Activities &amp; conduct</h2>
           {anyCo ? (
             <table className="w-full border-collapse text-[12.5px]">
               <Head labels={["Test", "Mark", "Reading"]} rightFrom={1} />
@@ -165,9 +170,10 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
                 {tests.flatMap((t) =>
                   t.co
                     .filter((p) => p.obtained !== null || p.isAbsent)
-                    .map((p) => (
-                      <tr key={`${t.key}-${p.subject}`}>
-                        <td className={cell}>{t.title.replace(/\s*Exam\s*/i, " ").trim()}</td>
+                    .map((p) => ({ t, p })),
+                ).map(({ t, p }, n) => (
+                      <tr key={`${t.key}-${p.subject}`} className={n >= CO_ROWS_IN_PRINT ? "rc-co-extra" : ""}>
+                        <td className={cell}>{termLabel(t)}</td>
                         <td className={`${cell} text-right tabular-nums`}>
                           {p.isAbsent ? "Ab" : `${p.obtained}/${p.max}`}
                         </td>
@@ -175,8 +181,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
                           {p.isAbsent ? "\u2014" : conductLabel(p.obtained, p.max) ?? "\u2014"}
                         </td>
                       </tr>
-                    )),
-                )}
+                ))}
               </tbody>
             </table>
           ) : (
@@ -184,14 +189,17 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
               Nothing recorded this session.
             </p>
           )}
-          <p className="mt-1.5 text-[11.5px] leading-snug text-[var(--muted)]">
+          <p className="rc-note mt-1.5 text-[11.5px] leading-snug text-[var(--muted)]">
             Kept out of the marks total above.
+            {coCount > CO_ROWS_IN_PRINT && (
+              <span className="rc-more"> + {coCount - CO_ROWS_IN_PRINT} more on the student&apos;s page.</span>
+            )}
           </p>
         </div>
 
         {/* ------------------------------------------------------- attendance */}
         <div>
-          <h2 className="mb-2 text-[14px] font-semibold">Attendance</h2>
+          <h2 className="rc-h2 mb-2 text-[14px] font-semibold">Attendance</h2>
           <table className="w-full border-collapse text-[12.5px]">
             <tbody>
               <tr>
@@ -214,7 +222,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
       </div>
 
       {/* ------------------------------------------------------------- signatures */}
-      <div className="mt-12 grid grid-cols-3 gap-8 text-center text-[12px] text-[var(--muted)]">
+      <div className="rc-sign mt-12 grid grid-cols-3 gap-8 text-center text-[12px] text-[var(--muted)]">
         {["Class teacher", "Centre manager", "Parent / guardian"].map((role) => (
           <div key={role}>
             <div className="mb-1.5 border-t border-[#9a9ab0]" />
@@ -223,7 +231,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
         ))}
       </div>
 
-      <p className="mt-8 text-center text-[11px] text-[var(--faint)]">
+      <p className="rc-foot mt-8 text-center text-[11px] text-[var(--faint)]">
         Generated on {fmtDate(new Date())} · Pehchaan · {student.center_name}
       </p>
     </div>
