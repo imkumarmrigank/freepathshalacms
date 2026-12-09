@@ -114,7 +114,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
         </p>
       ) : (
         <>
-          <ResultsGrid tests={graded} />
+          <ResultsGrid tests={graded} sessionStart={data.sessionStart} />
         </>
       )}
 

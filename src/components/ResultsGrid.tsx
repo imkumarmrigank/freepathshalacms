@@ -1,24 +1,50 @@
 import { Fragment } from "react";
 import { fmtDate } from "@/lib/format";
 import { grade, orderSubjects, percentage } from "@/lib/exam-meta";
-import type { Paper } from "@/lib/report-card";
-import type { TestBlock } from "@/lib/report-card";
+import type { Paper, TestBlock } from "@/lib/report-card";
 
-const cell = "border border-[#e5e7eb] px-1.5 py-1.5";
-const subHead = "border border-[#e5e7eb] px-1.5 py-1.5 text-[9.5px] font-semibold uppercase tracking-tight text-[var(--muted)]";
+const cell = "border border-[#e5e7eb] px-1 py-1";
+const subHead = "border border-[#e5e7eb] px-0.5 py-1 text-[8.5px] font-semibold uppercase tracking-tight text-[var(--muted)]";
 const headCell =
-  "border border-[#e5e7eb] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--muted)]";
+  "border border-[#e5e7eb] px-1 py-1 text-[9px] font-semibold uppercase tracking-tight text-[var(--muted)]";
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July",
+  "August", "September", "October", "November", "December"];
+/** April, August and December are the promotional tests: T1, T2 and T3. */
+const PROMOTIONAL_TERM: Record<number, string> = { 4: "T1", 8: "T2", 12: "T3" };
+
+/** "07 Dec" — the year is already in the heading of the report. */
+const shortDate = (d: string) => fmtDate(d).slice(0, 6);
+
+type Slot = { key: string; test?: TestBlock; head: string; sub: string };
 
 /**
- * Subjects down the page and every test across it, each with its maximum,
- * marks and percentage. Shared by the printed progress report and the
- * student's page, so they always read the same.
+ * Subjects down the page and the tests across it, four to a row. A year that
+ * runs January to December is laid out by month — Jan Feb Mar T1, then May Jun
+ * Jul T2, then Sep Oct Nov T3 — with a column for every month whether or not a
+ * test was held. Any other year shows the tests it has, four to a row.
+ * Shared by the printed progress report and the student's page.
  */
-export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
-  const allTests = tests;
-  // one row per subject: Hindi (Written) and Hindi (Oral) share the Hindi row,
-  // each in its own box, with the two added together beside them
-  // GK and General Knowledge are the same subject, written both ways over the years
+export default function ResultsGrid({
+  tests, sessionStart,
+}: { tests: TestBlock[]; sessionStart?: string | null }) {
+  // ------------------------------------------------------------- the columns
+  const slots: Slot[] = [];
+  if (sessionStart && sessionStart.slice(5, 7) === "01") {
+    for (let m = 1; m <= 12; m++) {
+      const mm = String(m).padStart(2, "0");
+      const term = PROMOTIONAL_TERM[m];
+      const head = term ? `${term} Promotional` : MONTH_NAMES[m - 1].slice(0, 3);
+      const inMonth = tests.filter((t) => t.date.slice(5, 7) === mm);
+      if (inMonth.length === 0) slots.push({ key: `m${m}`, head, sub: term ? MONTH_NAMES[m - 1].slice(0, 3) : "" });
+      for (const t of inMonth) slots.push({ key: t.key, test: t, head, sub: shortDate(t.date) });
+    }
+  } else {
+    for (const t of tests) slots.push({ key: t.key, test: t, head: t.title, sub: shortDate(t.date) });
+  }
+
+  // ------------------------------------------------------------ the subjects
+  // GK and General Knowledge, Maths and Mathematics, are the same subject
   const canon = (subject: string) => {
     // "Hindi (Written)", and the older "Hindi Oral" with no brackets
     const m = subject.trim().match(/^(.*?)\s*(?:\(\s*(written|oral)\s*\)|\s(written|oral))$/i);
@@ -29,25 +55,25 @@ export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
     return { base: key === "general knowledge" ? "GK" : key === "mathematics" ? "Maths" : base, part };
   };
   const bases: string[] = [];
-  for (const sub of orderSubjects(allTests.flatMap((t) => t.papers.map((p) => p.subject)))) {
+  for (const sub of orderSubjects(tests.flatMap((t) => t.papers.map((p) => p.subject)))) {
     const { base } = canon(sub);
     if (!bases.includes(base)) bases.push(base);
   }
 
-  const failed = (p: Paper | undefined) =>
-    Boolean(p && p.pass !== null && p.obtained !== null && p.obtained < p.pass);
-
-  // The column heads carry the usual maximum — Written (20), Oral (10), Total (30).
-  // A cell shows only the mark; where its own maximum is not the usual one
-  // (Drawing out of 10 beside Hindi out of 30) the maximum is written beside it.
-  const partsOf = (t: TestBlock, base: string) => {
-    const mine = t.papers.filter((x) => canon(x.subject).base === base);
+  const partsOf = (t: TestBlock | undefined, base: string) => {
+    const mine = (t?.papers ?? []).filter((x) => canon(x.subject).base === base);
     return {
       one: mine.find((x) => canon(x.subject).part === null),
       w: mine.find((x) => canon(x.subject).part === "Written"),
       o: mine.find((x) => canon(x.subject).part === "Oral"),
     };
   };
+  const failed = (p: Paper | undefined) =>
+    Boolean(p && p.pass !== null && p.obtained !== null && p.obtained < p.pass);
+
+  // The column heads carry the usual maximum — W (20), O (10), T (30). A cell
+  // shows only the mark; where its own maximum is not the usual one the
+  // maximum is written beside it.
   const usual = (values: number[]) => {
     const n = new Map<number, number>();
     for (const v of values) n.set(v, (n.get(v) ?? 0) + 1);
@@ -55,9 +81,9 @@ export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
     for (const [v, c] of n) if (best === null || c > n.get(best)! || (c === n.get(best) && v > best)) best = v;
     return best;
   };
-  const usualMax = (t: TestBlock) => {
+  const usualMax = (t: TestBlock | undefined) => {
     const ws: number[] = [], os: number[] = [], ts: number[] = [];
-    for (const b of bases) {
+    if (t) for (const b of bases) {
       const { one, w, o } = partsOf(t, b);
       if (w) ws.push(w.max);
       if (o) os.push(o.max);
@@ -66,48 +92,43 @@ export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
     }
     return { W: usual(ws), O: usual(os), T: usual(ts) };
   };
-  const mark = (p: Paper | undefined, usualMaxHere: number | null) => {
+  const mark = (p: Paper | undefined, usualHere: number | null) => {
     if (!p) return "—";
     if (p.isAbsent) return "Ab";
     if (p.obtained === null) return <span className="text-[var(--faint)]">—</span>;
-    return <>{p.obtained}{p.max !== usualMaxHere && <span className="text-[var(--faint)]"> / {p.max}</span>}</>;
+    return <>{p.obtained}{p.max !== usualHere && <span className="text-[var(--faint)]"> / {p.max}</span>}</>;
   };
+  const short = (name: string, m: number | null) => (m === null ? name : `${name} (${m})`);
+  const left = "border-l-2 border-l-[#d4d4e0]";
 
-  // four tests to a table, tables stacked: every test is on the page and in the
-  // print, nothing runs off the edge however many tests the year has
-  const PER_TABLE = 4;
-  const chunks: TestBlock[][] = [];
-  for (let i = 0; i < tests.length; i += PER_TABLE) chunks.push(tests.slice(i, i + PER_TABLE));
+  // everything in one row of small cells, on the screen and in the print
+  const rows: Slot[][] = [slots];
 
   return (
     <div>
-      {chunks.map((graded, ci) => (
-      <div key={ci} className="overflow-x-auto break-inside-avoid">
-      <table className="mb-4 w-full min-w-[640px] table-fixed border-collapse text-[11.5px] print:min-w-0">
+      {rows.map((row, ri) => (
+      <div key={ri} className="overflow-x-auto break-inside-avoid">
+      <table className="mb-4 w-full min-w-[1150px] table-fixed border-collapse text-[10px] print:min-w-0 print:text-[8px]">
         <colgroup>
-          <col style={{ width: "13%" }} />
-          {graded.flatMap((t) => [0, 1, 2].map((k) => <col key={`${t.key}${k}`} />))}
+          <col style={{ width: "9%" }} />
+          {row.flatMap((sl) => [0, 1, 2].map((k) => <col key={`${sl.key}${k}`} />))}
         </colgroup>
         <thead>
           <tr className="bg-[#fafaff]">
             <th className={`${headCell} text-left`} rowSpan={2}>Subject</th>
-            {graded.map((t) => (
-              <th key={t.key} colSpan={3}
-                className={`${headCell} border-l-2 border-l-[#d4d4e0] text-center`}>
-                {t.title}
-                <span className="block font-normal normal-case tracking-normal">
-                  {fmtDate(t.date)}
-                </span>
+            {row.map((sl) => (
+              <th key={sl.key} colSpan={3} className={`${headCell} ${left} text-center`}>
+                {sl.head}
+                <span className="block min-h-[1em] text-[8px] font-normal normal-case tracking-normal">{sl.sub}</span>
               </th>
             ))}
           </tr>
           <tr className="bg-[#fafaff]">
-            {graded.map((t) => {
-              const u = usualMax(t);
-              const short = (name: string, m: number | null) => (m === null ? name : `${name} (${m})`);
+            {row.map((sl) => {
+              const u = usualMax(sl.test);
               return (
-                <Fragment key={t.key}>
-                  <th className={`${subHead} border-l-2 border-l-[#d4d4e0] text-right`}>{short("W", u.W)}</th>
+                <Fragment key={sl.key}>
+                  <th className={`${subHead} ${left} text-right`}>{short("W", u.W)}</th>
                   <th className={`${subHead} text-right`}>{short("O", u.O)}</th>
                   <th className={`${subHead} text-right`}>{short("T", u.T)}</th>
                 </Fragment>
@@ -119,14 +140,13 @@ export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
           {bases.map((base) => (
             <tr key={base}>
               <td className={`${cell} whitespace-nowrap`}>{base}</td>
-              {graded.map((t) => {
-                const { one, w, o } = partsOf(t, base);
-                const u = usualMax(t);
+              {row.map((sl) => {
+                const { one, w, o } = partsOf(sl.test, base);
+                const u = usualMax(sl.test);
                 const parts = [one, w, o].filter((x): x is Paper => Boolean(x));
-                const left = "border-l-2 border-l-[#d4d4e0]";
                 if (parts.length === 0)
                   return (
-                    <Fragment key={t.key}>
+                    <Fragment key={sl.key}>
                       <td className={`${cell} ${left} text-right`}>—</td>
                       <td className={`${cell} text-right`}>—</td>
                       <td className={`${cell} text-right`}>—</td>
@@ -138,14 +158,14 @@ export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
                 const absentAll = parts.every((x) => x.isAbsent);
                 const pct = got.length ? percentage(tobt, tmax) : null;
                 return (
-                  <Fragment key={t.key}>
+                  <Fragment key={sl.key}>
                     <td className={`${cell} ${left} whitespace-nowrap text-right tabular-nums ${failed(w) ? "text-[var(--bad)]" : ""}`}>
                       {mark(w, u.W)}
                     </td>
                     <td className={`${cell} whitespace-nowrap text-right tabular-nums ${failed(o) ? "text-[var(--bad)]" : ""}`}>
                       {mark(o, u.O)}
                     </td>
-                    <td className={`${cell} whitespace-nowrap text-right font-medium tabular-nums ${failed(one) ? "text-[var(--bad)]" : ""}`}>
+                    <td className={`${cell} text-right font-medium tabular-nums ${failed(one) ? "text-[var(--bad)]" : ""}`}>
                       {absentAll ? "Ab"
                         : got.length
                           ? <>{tobt}{tmax !== u.T && <span className="font-normal text-[var(--faint)]"> / {tmax}</span>}
@@ -159,15 +179,16 @@ export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
           ))}
           <tr className="bg-[#fafaff] font-semibold">
             <td className={cell}>Total</td>
-            {graded.map((t) => {
-              const pct = t.graded > 0 && t.max > 0 ? percentage(t.obtained, t.max) : null;
+            {row.map((sl) => {
+              const t = sl.test;
+              const pct = t && t.graded > 0 && t.max > 0 ? percentage(t.obtained, t.max) : null;
               return (
-                <Fragment key={t.key}>
-                  <td colSpan={2} className={`${cell} border-l-2 border-l-[#d4d4e0] text-right text-[var(--muted)]`}>
-                    {pct === null ? "" : `${pct}%`}
-                  </td>
-                  <td className={`${cell} text-right tabular-nums`}>
-                    {t.graded > 0 ? <>{t.obtained}<span className="font-normal text-[var(--faint)]"> / {t.max}</span></> : "—"}
+                <Fragment key={sl.key}>
+                  <td colSpan={3} className={`${cell} ${left} text-right tabular-nums`}>
+                    {t && t.graded > 0
+                      ? <>{t.obtained}<span className="font-normal text-[var(--faint)]">/{t.max}</span>
+                          {pct !== null && <span className="font-normal text-[var(--muted)]"> · {pct}%</span>}</>
+                      : "—"}
                   </td>
                 </Fragment>
               );
@@ -175,11 +196,11 @@ export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
           </tr>
           <tr>
             <td className={`${cell} text-[var(--muted)]`}>Grade</td>
-            {graded.map((t) => {
-              const pct = t.graded > 0 && t.max > 0 ? percentage(t.obtained, t.max) : null;
+            {row.map((sl) => {
+              const t = sl.test;
+              const pct = t && t.graded > 0 && t.max > 0 ? percentage(t.obtained, t.max) : null;
               return (
-                <td key={t.key} colSpan={3}
-                  className={`${cell} border-l-2 border-l-[#d4d4e0] text-right font-medium`}>
+                <td key={sl.key} colSpan={3} className={`${cell} ${left} text-right font-medium`}>
                   {pct === null ? "—" : grade(pct)}
                 </td>
               );
