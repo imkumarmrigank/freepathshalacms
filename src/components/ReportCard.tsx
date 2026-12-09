@@ -5,6 +5,7 @@ import { conductLabel, grade } from "@/lib/exam-meta";
 import type { ReportCardData } from "@/lib/report-card";
 import RecoveredMark from "@/components/Recovered";
 import ResultsGrid, { termLabel } from "@/components/ResultsGrid";
+import { autoRemarks } from "@/lib/report-remarks";
 
 /** On paper the conduct list shows this many rows, to keep the card to one sheet. */
 const CO_ROWS_IN_PRINT = 4;
@@ -43,6 +44,7 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
   // made April and May disappear from a card and left the year looking shorter
   // than it was.
   const graded = tests;
+  const remarks = autoRemarks(data);
   const coCount = tests.reduce(
     (n, t) => n + t.co.filter((p) => p.obtained !== null || p.isAbsent).length, 0);
 
@@ -131,12 +133,6 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
           <table className="w-full border-collapse text-[12.5px]">
             <tbody>
               <tr>
-                <td className={`${cell} bg-[#fafaff] text-[var(--muted)]`}>Tests graded</td>
-                <td className={`${cell} text-right font-medium tabular-nums`}>
-                  {graded.filter((t) => t.graded > 0).length} of {graded.length}
-                </td>
-              </tr>
-              <tr>
                 <td className={`${cell} bg-[#fafaff] text-[var(--muted)]`}>Marks obtained</td>
                 <td className={`${cell} text-right font-medium tabular-nums`}>{totalObtained}</td>
               </tr>
@@ -188,6 +184,12 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
             <p className="rounded-[9px] bg-[#fafaff] px-3.5 py-3 text-[12.5px] text-[var(--muted)]">
               Nothing recorded this session.
             </p>
+          )}
+          {remarks.length > 0 && (
+            <div className="rc-remarks mt-2 rounded-[9px] bg-[#fafaff] px-3 py-2 text-[12px] leading-snug">
+              <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--muted)]">Remarks</div>
+              {remarks.join(" ")}
+            </div>
           )}
           <p className="rc-note mt-1.5 text-[11.5px] leading-snug text-[var(--muted)]">
             Kept out of the marks total above.
