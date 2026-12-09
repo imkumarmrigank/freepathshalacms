@@ -38,6 +38,7 @@ export type ReportCardData = {
   tests: TestBlock[];
   /** the session's first day, so a January-to-December year can be laid out by month */
   sessionStart: string | null;
+  sessionEnd: string | null;
   totalObtained: number;
   totalMax: number;
   overallPct: number | null;
@@ -111,8 +112,8 @@ export async function loadReportCard(
     [studentId, sessionId, student.center_id],
   );
 
-  const ses = await one<{ start_date: string }>(
-    "SELECT start_date FROM academic_sessions WHERE id = $1", [sessionId]);
+  const ses = await one<{ start_date: string; end_date: string }>(
+    "SELECT start_date, end_date FROM academic_sessions WHERE id = $1", [sessionId]);
 
   // Same type + term label = the same test, seen across its subjects.
   const byTest = new Map<string, TestBlock>();
@@ -166,6 +167,7 @@ export async function loadReportCard(
     enrollment,
     tests,
     sessionStart: ses ? String(ses.start_date).slice(0, 10) : null,
+    sessionEnd: ses ? String(ses.end_date).slice(0, 10) : null,
     totalObtained,
     totalMax,
     overallPct: totalMax > 0 ? percentage(totalObtained, totalMax) : null,

@@ -19,26 +19,50 @@ const shortDate = (d: string) => fmtDate(d).slice(0, 6);
 type Slot = { key: string; test?: TestBlock; head: string; sub: string };
 
 /**
- * Subjects down the page and the tests across it, four to a row. A year that
- * runs January to December is laid out by month — Jan Feb Mar T1, then May Jun
- * Jul T2, then Sep Oct Nov T3 — with a column for every month whether or not a
- * test was held. Any other year shows the tests it has, four to a row.
+ * Subjects down the page and the months of the session across it. Every session
+ * has a column for every month — Jan Feb Mar T1 (April), May Jun Jul T2 (August),
+ * Sep Oct Nov T3 (December) — whether or not a test was held.
  * Shared by the printed progress report and the student's page.
  */
 export default function ResultsGrid({
-  tests, sessionStart,
-}: { tests: TestBlock[]; sessionStart?: string | null }) {
+  tests, sessionStart, sessionEnd,
+}: { tests: TestBlock[]; sessionStart?: string | null; sessionEnd?: string | null }) {
   // ------------------------------------------------------------- the columns
+  // One column for every month of the session, in order, whether or not a test
+  // was held; April, August and December are the promotional tests T1, T2, T3.
   const slots: Slot[] = [];
-  if (sessionStart && sessionStart.slice(5, 7) === "01") {
-    for (let m = 1; m <= 12; m++) {
-      const mm = String(m).padStart(2, "0");
-      const term = PROMOTIONAL_TERM[m];
-      const head = term ? `${term} Promotional` : MONTH_NAMES[m - 1].slice(0, 3);
-      const inMonth = tests.filter((t) => t.date.slice(5, 7) === mm);
-      if (inMonth.length === 0) slots.push({ key: `m${m}`, head, sub: term ? MONTH_NAMES[m - 1].slice(0, 3) : "" });
-      for (const t of inMonth) slots.push({ key: t.key, test: t, head, sub: shortDate(t.date) });
+  if (sessionStart && sessionEnd) {
+    let y = Number(sessionStart.slice(0, 4)), m = Number(sessionStart.slice(5, 7));
+    const lastY = Number(sessionEnd.slice(0, 4)), lastM = Number(sessionEnd.slice(5, 7));
+    const claimed = new Set<string>();
+    // the month a test belongs to: the one in its name if it has one ("November",
+    // "Monthly May Exam"), since a test is sometimes dated a few weeks off;
+    // otherwise the month of its date
+    const months: string[] = [];
+    for (let yy = y, mm = m; yy < lastY || (yy === lastY && mm <= lastM); ) {
+      months.push(`${yy}-${String(mm).padStart(2, "0")}`);
+      if (++mm > 12) { mm = 1; yy++; }
     }
+    const monthOf = (t: TestBlock) => {
+      const hit = MONTH_NAMES.findIndex((n) => new RegExp(`\\b${n}\\b`, "i").test(t.title));
+      if (hit >= 0) {
+        const named = months.find((k) => Number(k.slice(5, 7)) === hit + 1);
+        if (named) return named;
+      }
+      return t.date.slice(0, 7);
+    };
+    while (y < lastY || (y === lastY && m <= lastM)) {
+      const ym = `${y}-${String(m).padStart(2, "0")}`;
+      const term = PROMOTIONAL_TERM[m];
+      const head = term ? term : MONTH_NAMES[m - 1].slice(0, 3);
+      const inMonth = tests.filter((t) => monthOf(t) === ym);
+      if (inMonth.length === 0) slots.push({ key: `m${ym}`, head, sub: term ? MONTH_NAMES[m - 1].slice(0, 3) : "" });
+      for (const t of inMonth) { claimed.add(t.key); slots.push({ key: t.key, test: t, head, sub: shortDate(t.date) }); }
+      if (++m > 12) { m = 1; y++; }
+    }
+    // a test dated outside the session's months is still shown, at the end
+    for (const t of tests) if (!claimed.has(t.key))
+      slots.push({ key: t.key, test: t, head: t.title, sub: shortDate(t.date) });
   } else {
     for (const t of tests) slots.push({ key: t.key, test: t, head: t.title, sub: shortDate(t.date) });
   }

@@ -270,7 +270,7 @@ export default async function StudentPage({
             </div>
             {results && results.anyGraded ? (
               <div className="mt-3 px-5 pb-5">
-                <ResultsGrid tests={results.tests} sessionStart={results.sessionStart} />
+                <ResultsGrid tests={results.tests} sessionStart={results.sessionStart} sessionEnd={results.sessionEnd} />
               </div>
             ) : (
               <Empty title={t("No marks recorded yet")}
