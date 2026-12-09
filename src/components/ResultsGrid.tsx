@@ -130,7 +130,7 @@ export default function ResultsGrid({
     if (!p) return "—";
     if (p.isAbsent) return "Ab";
     if (p.obtained === null) return <span className="text-[var(--faint)]">—</span>;
-    return <>{p.obtained}{p.max !== usualHere && <span className="text-[var(--faint)]">/{p.max}</span>}</>;
+    return <>{p.obtained}</>;
   };
   const short = (name: string, m: number | null) => (m === null ? name : `${name} (${m})`);
   const left = "border-l-2 border-l-[#d4d4e0]";
@@ -201,7 +201,7 @@ export default function ResultsGrid({
                     <td className={`${cell} whitespace-nowrap text-right font-medium tabular-nums ${failed(one) ? "text-[var(--bad)]" : ""}`}>
                       {absentAll ? "Ab"
                         : got.length
-                          ? <>{tobt}{tmax !== u.T && <span className="font-normal text-[var(--faint)]">/{tmax}</span>}</>
+                          ? <>{tobt}</>
                           : <span className="text-[var(--faint)]">—</span>}
                     </td>
                   </Fragment>
@@ -243,8 +243,7 @@ export default function ResultsGrid({
       </div>
       ))}
       <p className="mb-3 text-[10.5px] text-[var(--muted)]">
-        W = Written, O = Oral, T = Total. The number in brackets is the usual maximum for that column;
-        a mark with a different maximum shows it beside the mark.
+        W = Written, O = Oral, T = Total. The number in brackets is the maximum marks for that column.
       </p>
     </div>
   );
