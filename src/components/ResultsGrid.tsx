@@ -33,7 +33,10 @@ export default function ResultsGrid({
   const slots: Slot[] = [];
   if (sessionStart && sessionEnd) {
     let y = Number(sessionStart.slice(0, 4)), m = Number(sessionStart.slice(5, 7));
-    const lastY = Number(sessionEnd.slice(0, 4)), lastM = Number(sessionEnd.slice(5, 7));
+    let lastY = Number(sessionEnd.slice(0, 4)), lastM = Number(sessionEnd.slice(5, 7));
+    // a session inside one calendar year is shown January to December, so the
+    // card always reads the same way; an older April-to-March session keeps its own months
+    if (y === lastY) { m = 1; lastM = 12; }
     const claimed = new Set<string>();
     // the month a test belongs to: the one in its name if it has one ("November",
     // "Monthly May Exam"), since a test is sometimes dated a few weeks off;
@@ -180,7 +183,6 @@ export default function ResultsGrid({
                 const got = parts.filter((x) => x.obtained !== null);
                 const tobt = got.reduce((n, x) => n + (x.obtained ?? 0), 0);
                 const absentAll = parts.every((x) => x.isAbsent);
-                const pct = got.length ? percentage(tobt, tmax) : null;
                 return (
                   <Fragment key={sl.key}>
                     <td className={`${cell} ${left} whitespace-nowrap text-right tabular-nums ${failed(w) ? "text-[var(--bad)]" : ""}`}>
@@ -192,8 +194,7 @@ export default function ResultsGrid({
                     <td className={`${cell} text-right font-medium tabular-nums ${failed(one) ? "text-[var(--bad)]" : ""}`}>
                       {absentAll ? "Ab"
                         : got.length
-                          ? <>{tobt}{tmax !== u.T && <span className="font-normal text-[var(--faint)]"> / {tmax}</span>}
-                              {pct !== null && <span className="block text-[10.5px] font-normal text-[var(--muted)]">{pct}%</span>}</>
+                          ? <>{tobt}{tmax !== u.T && <span className="font-normal text-[var(--faint)]"> / {tmax}</span>}</>
                           : <span className="text-[var(--faint)]">—</span>}
                     </td>
                   </Fragment>
