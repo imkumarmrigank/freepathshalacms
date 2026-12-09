@@ -104,12 +104,12 @@ export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
           <tr className="bg-[#fafaff]">
             {graded.map((t) => {
               const u = usualMax(t);
-              const lab = (name: string, m: number | null) => (m === null ? name : `${name} (${m})`);
+              const short = (name: string, m: number | null) => (m === null ? name : `${name} (${m})`);
               return (
                 <Fragment key={t.key}>
-                  <th className={`${subHead} border-l-2 border-l-[#d4d4e0] text-right`}>{lab("Written", u.W)}</th>
-                  <th className={`${subHead} text-right`}>{lab("Oral", u.O)}</th>
-                  <th className={`${subHead} text-right`}>{lab("Total", u.T)}</th>
+                  <th className={`${subHead} border-l-2 border-l-[#d4d4e0] text-right`}>{short("W", u.W)}</th>
+                  <th className={`${subHead} text-right`}>{short("O", u.O)}</th>
+                  <th className={`${subHead} text-right`}>{short("T", u.T)}</th>
                 </Fragment>
               );
             })}
@@ -189,6 +189,10 @@ export default function ResultsGrid({ tests }: { tests: TestBlock[] }) {
       </table>
       </div>
       ))}
+      <p className="mb-3 text-[10.5px] text-[var(--muted)]">
+        W = Written, O = Oral, T = Total. The number in brackets is the usual maximum for that column;
+        a mark with a different maximum shows it beside the mark.
+      </p>
     </div>
   );
 }
