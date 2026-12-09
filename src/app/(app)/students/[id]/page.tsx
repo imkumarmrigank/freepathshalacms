@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canTouchCenter, effectiveTeacherIds, requireFeature } from "@/lib/auth";
 import { one, query } from "@/lib/db";
-import { listClasses } from "@/lib/queries";
+import { currentSession, listClasses } from "@/lib/queries";
 import { Alert, Avatar, Badge, Card, Empty, Meter, PageHeader } from "@/components/ui";
 import { IconPlus } from "@/components/icons";
 import { fmtDate, fullName, titleCase } from "@/lib/format";
@@ -20,6 +20,8 @@ import TransportMark from "@/components/TransportMark";
 import { siblingMark } from "@/lib/siblings";
 import EnrollmentControls from "./EnrollmentControls";
 import PromotionCard from "./PromotionCard";
+import ResultsGrid from "@/components/ResultsGrid";
+import { loadReportCard } from "@/lib/report-card";
 import AbsenceCard from "./AbsenceCard";
 import TransportCard from "./TransportCard";
 import { isGlobalRole, isTeaching } from "@/lib/roles";
@@ -120,18 +122,9 @@ export default async function StudentPage({
     [sid],
   );
 
-  const marks = await query<{
-    exam_id: number; title: string; subject: string; exam_type: string; exam_date: string;
-    max_marks: string; marks_obtained: string | null; is_absent: boolean;
-  }>(
-    `SELECT x.id AS exam_id, x.title, x.subject, x.exam_type, x.exam_date, x.max_marks,
-            m.marks_obtained, COALESCE(m.is_absent, FALSE) AS is_absent
-       FROM exam_marks m
-       JOIN exams x ON x.id = m.exam_id
-      WHERE m.student_id = $1
-      ORDER BY x.exam_date DESC LIMIT 12`,
-    [sid],
-  );
+  // the same grid the printed progress report uses, for the current session
+  const sessionNow = await currentSession();
+  const results = sessionNow ? await loadReportCard(sid, sessionNow.id) : null;
 
   const absenceNotes = await query<{
     id: number; start_date: string; end_date: string; reason: string; noted_by: string | null;
@@ -237,19 +230,36 @@ export default async function StudentPage({
         }
       />
 
+      <nav aria-label="Jump to a section"
+        className="sticky top-[3.5rem] z-10 -mx-1 mb-4 flex flex-wrap gap-2 bg-[var(--bg)] px-1 py-2">
+        {[
+          ["sec-profile", "Profile"], ["sec-admission", "Admission record"],
+          ["sec-results", "Test results"], ["sec-meetings", "Parent interactions"],
+          ...(student.status === "active" ? [["sec-absence", "Planned absence"]] : []),
+          ...(currentEnr && currentEnr.status === "active" && student.status === "active"
+            ? [["sec-promotion", "Promotion"]] : []),
+          ["sec-history", "Enrolment history"],
+        ].map(([id, label]) => (
+          <a key={id} href={`#${id}`} className="btn btn-ghost btn-sm">{t(label)}</a>
+        ))}
+      </nav>
+
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
+          <span id="sec-profile" className="block scroll-mt-40" />
           <Card>
             <h2 className="mb-4 text-[15px] font-semibold">{t("Profile")}</h2>
             <EditStudent s={student} readOnly={!canEditStudents(user.role)}
               canDrop={canMarkDropout(user.role)} />
           </Card>
 
+          <span id="sec-admission" className="block scroll-mt-40" />
           <Card>
             <h2 className="mb-4 text-[15px] font-semibold">{t("Admission record")}</h2>
             <AdmissionRecord s={student} />
           </Card>
 
+          <span id="sec-results" className="block scroll-mt-40" />
           <Card pad={false}>
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
               <h2 className="text-[15px] font-semibold">{t("Test results")}</h2>
@@ -258,56 +268,17 @@ export default async function StudentPage({
                 {t("Printable progress report →")}
               </Link>
             </div>
-            {marks.length === 0 ? (
+            {results && results.anyGraded ? (
+              <div className="mt-3 px-5 pb-5">
+                <ResultsGrid tests={results.tests} />
+              </div>
+            ) : (
               <Empty title={t("No marks recorded yet")}
                 hint={t("Results appear here once a teacher enters them against a test.")} />
-            ) : (
-              <div className="mt-3 overflow-x-auto">
-                <table className="tbl">
-                  <thead>
-                    <tr><th>{t("Test")}</th><th>{t("Subject")}</th><th>{t("Date")}</th>
-                      <th className="text-right">{t("Marks")}</th>
-                      <th className="text-right">{t("Grade")}</th></tr>
-                  </thead>
-                  <tbody>
-                    {marks.map((m) => {
-                      const obtained = m.is_absent || m.marks_obtained === null
-                        ? null : Number(m.marks_obtained);
-                      const pct = obtained === null
-                        ? null : percentage(obtained, Number(m.max_marks));
-                      return (
-                        <tr key={m.exam_id}>
-                          <td>
-                            <Link href={`/exams/${m.exam_id}`} className="font-medium hover:text-[var(--brand)]">
-                              {m.title}
-                            </Link>
-                            <div className="text-[12px] text-[var(--muted)]">
-                              {t(EXAM_TYPE_LABEL[m.exam_type] ?? m.exam_type)}
-                            </div>
-                          </td>
-                          <td className="text-[var(--muted)]">{m.subject}</td>
-                          <td className="whitespace-nowrap text-[var(--muted)]">{fmtDate(m.exam_date)}</td>
-                          <td className="whitespace-nowrap text-right tabular-nums">
-                            {m.is_absent
-                              ? <Badge tone="mute">{t("Absent")}</Badge>
-                              : <>{obtained}<span className="text-[var(--faint)]"> / {Number(m.max_marks)}</span></>}
-                          </td>
-                          <td className="text-right">
-                            {pct === null
-                              ? <span className="text-[var(--faint)]">—</span>
-                              : <Badge tone={pct >= 60 ? "ok" : pct >= 40 ? "warn" : "bad"} dot={false}>
-                                  {grade(pct)} · {pct}%
-                                </Badge>}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
             )}
           </Card>
 
+          <span id="sec-meetings" className="block scroll-mt-40" />
           <Card pad={false}>
             <h2 className="px-5 pt-5 text-[15px] font-semibold">{t("Parent interactions")}</h2>
             {interactions.length === 0
@@ -398,12 +369,14 @@ export default async function StudentPage({
             </Card>
           )}
 
+          <span id="sec-absence" className="block scroll-mt-40" />
           {student.status === "active" && (
             <AbsenceCard studentId={student.id}
               notes={absenceNotes.map((n) => ({ ...n, by: n.noted_by, start_date: String(n.start_date).slice(0, 10), end_date: String(n.end_date).slice(0, 10), created_at: fmtDate(n.created_at as unknown as Date) }))}
               canEdit={canSetPromotion} />
           )}
 
+          <span id="sec-promotion" className="block scroll-mt-40" />
           {currentEnr && currentEnr.status === "active" && student.status === "active" && (
             <PromotionCard enrollmentId={currentEnr.id}
               decision={currentEnr.promotion_decision} remarks={currentEnr.promotion_remarks}
@@ -411,6 +384,7 @@ export default async function StudentPage({
               canEdit={canSetPromotion} nextClassName={nextClassName} brief={brief} />
           )}
 
+          <span id="sec-history" className="block scroll-mt-40" />
           <Card>
             <h2 className="mb-3 text-[15px] font-semibold">{t("Enrolment history")}</h2>
             {enrollments.length === 0 ? (

@@ -478,3 +478,8 @@ button.nav-item {
 @media (max-width: 640px) {
   table.tbl-tight thead th, table.tbl-tight tbody td { padding-left: 0.4rem; padding-right: 0.4rem; }
 }
+
+/* the jump buttons at the top of a long page scroll rather than snap */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
