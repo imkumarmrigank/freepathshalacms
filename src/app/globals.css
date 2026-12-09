@@ -421,7 +421,7 @@ button.nav-item {
   .report-sheet { page: report-card; }
 
   /* the app chrome is not part of the document being printed */
-  aside, header, .no-print { display: none !important; }
+  aside, header, .dock, .no-print { display: none !important; }
   .print-only { display: block !important; }
 
   html, body { background: #fff !important; }
