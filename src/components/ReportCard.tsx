@@ -1,37 +1,17 @@
 import { Fragment } from "react";
 import Brand from "@/components/Brand";
 import { fmtDate, fullName } from "@/lib/format";
-import { conductLabel, grade } from "@/lib/exam-meta";
+import { grade } from "@/lib/exam-meta";
 import type { ReportCardData } from "@/lib/report-card";
 import RecoveredMark from "@/components/Recovered";
-import ResultsGrid, { termLabel } from "@/components/ResultsGrid";
+import ResultsGrid from "@/components/ResultsGrid";
 import { autoRemarks } from "@/lib/report-remarks";
 
-/** On paper the conduct list shows this many rows, to keep the card to one sheet. */
-const CO_ROWS_IN_PRINT = 4;
-
 const cell = "border border-[#e5e7eb] px-2.5 py-1.5";
-const headCell =
-  "border border-[#e5e7eb] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--muted)]";
-
-function Head({ labels, rightFrom }: { labels: string[]; rightFrom: number }) {
-  return (
-    <thead>
-      <tr className="bg-[#fafaff]">
-        {labels.map((h, i) => (
-          <th key={h} className={`${headCell} ${i >= rightFrom ? "text-right" : "text-left"}`}>
-            {h}
-          </th>
-        ))}
-      </tr>
-    </thead>
-  );
-}
-
 /** One student's progress report, laid out for A4. */
 export default function ReportCard({ data }: { data: ReportCardData }) {
   const { student, enrollment, tests, totalObtained, totalMax, overallPct, anyGraded,
-    anyCo, attendance } = data;
+    attendance } = data;
 
   const centreLines = [
     student.center_address,
@@ -45,8 +25,6 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
   // than it was.
   const graded = tests;
   const remarks = autoRemarks(data);
-  const coCount = tests.reduce(
-    (n, t) => n + t.co.filter((p) => p.obtained !== null || p.isAbsent).length, 0);
 
   // Subjects down the page, every term across it, on one grid. Each cell
   // carries its own maximum because the terms are not marked on one scale — a
@@ -156,47 +134,16 @@ export default function ReportCard({ data }: { data: ReportCardData }) {
           </table>
         </div>
 
-        {/* ------------------------------------------- activities and conduct */}
+        {/* ----------------------------------------------------------- remarks */}
         <div>
-          <h2 className="rc-h2 mb-2 text-[14px] font-semibold">Activities &amp; conduct</h2>
-          {anyCo ? (
-            <table className="w-full border-collapse text-[12.5px]">
-              <Head labels={["Test", "Mark", "Reading"]} rightFrom={1} />
-              <tbody>
-                {tests.flatMap((t) =>
-                  t.co
-                    .filter((p) => p.obtained !== null || p.isAbsent)
-                    .map((p) => ({ t, p })),
-                ).map(({ t, p }, n) => (
-                      <tr key={`${t.key}-${p.subject}`} className={n >= CO_ROWS_IN_PRINT ? "rc-co-extra" : ""}>
-                        <td className={cell}>{termLabel(t)}</td>
-                        <td className={`${cell} text-right tabular-nums`}>
-                          {p.isAbsent ? "Ab" : `${p.obtained}/${p.max}`}
-                        </td>
-                        <td className={`${cell} text-right font-medium`}>
-                          {p.isAbsent ? "\u2014" : conductLabel(p.obtained, p.max) ?? "\u2014"}
-                        </td>
-                      </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p className="rounded-[9px] bg-[#fafaff] px-3.5 py-3 text-[12.5px] text-[var(--muted)]">
-              Nothing recorded this session.
-            </p>
-          )}
-          {remarks.length > 0 && (
-            <div className="rc-remarks mt-2 rounded-[9px] bg-[#fafaff] px-3 py-2 text-[12px] leading-snug">
-              <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--muted)]">Remarks</div>
-              {remarks.join(" ")}
-            </div>
-          )}
-          <p className="rc-note mt-1.5 text-[11.5px] leading-snug text-[var(--muted)]">
-            Kept out of the marks total above.
-            {coCount > CO_ROWS_IN_PRINT && (
-              <span className="rc-more"> + {coCount - CO_ROWS_IN_PRINT} more on the student&apos;s page.</span>
+          <h2 className="rc-h2 mb-2 text-[14px] font-semibold">Remarks</h2>
+          <div className="rc-remarks min-h-[64px] rounded-[9px] border border-[#e5e7eb] bg-[#fafaff] px-3 py-2">
+            {remarks.length > 0 ? (
+              <p className="rc-hand">{remarks.join(" ")}</p>
+            ) : (
+              <p className="text-[12.5px] text-[var(--muted)]">No remarks yet.</p>
             )}
-          </p>
+          </div>
         </div>
 
         {/* ------------------------------------------------------- attendance */}

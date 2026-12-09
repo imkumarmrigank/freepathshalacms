@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Literata } from "next/font/google";
+import { Geist, Kalam, Literata } from "next/font/google";
 import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -8,6 +8,9 @@ const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const literata = Literata({
   variable: "--font-literata", subsets: ["latin"], weight: ["500", "600", "700"],
 });
+
+// the report-card remarks read as a teacher's hand-written note
+const kalam = Kalam({ variable: "--font-hand", subsets: ["latin"], weight: ["400"] });
 
 export const metadata: Metadata = {
   title: "Pehchaan",
@@ -41,7 +44,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className={`${geist.variable} ${literata.variable}`}>{children}</body>
+      <body className={`${geist.variable} ${literata.variable} ${kalam.variable}`}>{children}</body>
     </html>
   );
 }
