@@ -109,7 +109,6 @@ export async function runReport(
     case "student-transfers":            return studentTransfers(scoped, period);
     case "suspended-students":           return offRoll(scoped, "suspended");
     case "passed-out-students":          return offRoll(scoped, "graduated");
-    case "student-reactivations":        return reactivations(scoped, period);
     case "recovered-students":           return recoveredStudents(scoped, period);
     case "promotion-report":             return promotionReport(scoped, period);
     case "student-attendance-summary":   return studentAttendanceSummary(scoped, period);
@@ -2196,66 +2195,6 @@ async function offRoll(p: ReportParams, status: "suspended" | "graduated"): Prom
   };
 }
 
-async function reactivations(p: ReportParams, period: string): Promise<ReportResult> {
-  const params: unknown[] = [p.from, p.to];
-  let where = "";
-  if (p.centerId) {
-    params.push(p.centerId);
-    where = ` AND (r.from_center_id = $${params.length} OR r.to_center_id = $${params.length})`;
-  }
-  if (p.classId) { params.push(p.classId); where += ` AND r.to_class_id = $${params.length}`; }
-  if (p.wasStatus && p.wasStatus !== "unrecorded") {
-    params.push(p.wasStatus);
-    where += ` AND r.from_status = $${params.length}`;
-  }
-  const rows = await query<{
-    current_status: string;
-    reactivated_on: string; student: string; enrollment_no: string; from_status: string;
-    from_centre: string | null; to_centre: string; from_class: string | null; to_class: string;
-    left_reason: string | null; note: string | null; by_name: string | null;
-  }>(
-    `SELECT r.reactivated_on, trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS student,
-            s.enrollment_no, r.from_status, fc.name AS from_centre, tc.name AS to_centre,
-            fcl.name AS from_class, tcl.name AS to_class, r.left_reason, r.note,
-            u.name AS by_name, s.status AS current_status
-       FROM student_reactivations r
-       JOIN students s ON s.id = r.student_id
-       LEFT JOIN centers fc ON fc.id = r.from_center_id
-       JOIN centers tc ON tc.id = r.to_center_id
-       LEFT JOIN class_levels fcl ON fcl.id = r.from_class_id
-       JOIN class_levels tcl ON tcl.id = r.to_class_id
-       LEFT JOIN users u ON u.id = r.reactivated_by
-      WHERE r.reactivated_on BETWEEN $1 AND $2 ${where}
-      ORDER BY r.reactivated_on DESC, r.id DESC`,
-    params,
-  );
-  return {
-    title: "Reactivated students",
-    subtitle: `${period} · ${rows.length} student${rows.length === 1 ? "" : "s"}`,
-    columns: [
-      { key: "reactivated_on", label: "Date", width: 12 },
-      { key: "student", label: "Student", width: 24 },
-      { key: "enrollment_no", label: "Enrolment No", width: 14 },
-      { key: "was", label: "Was", width: 11 },
-      { key: "from_centre", label: "From centre", width: 16 },
-      { key: "to_centre", label: "To centre", width: 16 },
-      { key: "from_class", label: "Class before", width: 12 },
-      { key: "to_class", label: "Class now", width: 12 },
-      { key: "left_reason", label: "Why they had left", width: 36 },
-      { key: "note", label: "Note", width: 30 },
-      { key: "by_name", label: "Brought back by", width: 18 },
-      { key: "current_status", label: "Status now", width: 12 },
-    ],
-    rows: rows.map((r) => ({
-      reactivated_on: String(r.reactivated_on).slice(0, 10), student: r.student,
-      enrollment_no: r.enrollment_no, was: r.from_status === "graduated" ? "Passed out" : titleCase(r.from_status),
-      from_centre: r.from_centre ?? "", to_centre: r.to_centre, from_class: r.from_class ?? "—",
-      to_class: r.to_class, left_reason: r.left_reason ?? "", note: r.note ?? "",
-      by_name: r.by_name ?? "", current_status: titleCase(r.current_status),
-    })),
-  };
-}
-
 async function recoveredStudents(p: ReportParams, period: string): Promise<ReportResult> {
   const rows = await listRecovered({
     from: p.from, to: p.to, centerId: p.centerId, classId: p.classId, was: p.wasStatus, q: p.q,
@@ -2343,6 +2282,7 @@ async function promotionReport(p: ReportParams, period: string): Promise<ReportR
       { key: "to_class", label: "Next class", width: 11 },
       { key: "outcome", label: "Outcome", width: 12 },
       { key: "basis", label: "Decided by", width: 18 },
+      { key: "remark", label: "Teacher's remark", width: 40 },
       ...(recorded
         ? [{ key: "moved_on", label: "Date moved", width: 12 }, { key: "moved_by", label: "Moved by", width: 18 },
            { key: "reason", label: "Reason", width: 28 }]
@@ -2351,6 +2291,7 @@ async function promotionReport(p: ReportParams, period: string): Promise<ReportR
     rows: rows.map((r) => ({
       center: r.center, student: r.student, enrollment_no: r.enrollmentNo, from_class: r.fromClass,
       section: r.section ?? "", to_class: r.toClass ?? "—", outcome: words[r.outcome], basis: BASIS_LABEL[r.basis],
+      remark: r.remark ? `${r.remark}${r.remarkBy ? ` (${r.remarkBy})` : ""}` : "",
       moved_on: r.movedOn ?? "", moved_by: r.movedBy ?? "", reason: r.reason ?? "",
       obtained: r.obtained, needed: r.passMark,
     })),

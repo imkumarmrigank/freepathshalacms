@@ -24,6 +24,7 @@ import NavProgress from "@/components/NavProgress";
 import KeepOnError from "@/components/KeepOnError";
 import NewVersion from "@/components/NewVersion";
 import { buildId } from "@/lib/build-id";
+import { ensureInactiveCheck } from "@/lib/auto-inactive";
 import { ensureMonthExams } from "@/lib/auto-exams";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -32,6 +33,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // the month's tests are set up on the first visit of the month; nobody waits for it
   void ensureMonthExams().catch((e) => console.error("auto-exams:", e));
+  // children who have stopped coming go off the roll, with the reason written on them
+  void ensureInactiveCheck().catch((e) => console.error("auto-inactive:", e));
 
   // The bubble must be able to light up wherever the reader is, so the live
   // stream belongs to the shell rather than to the messages page. It resumes

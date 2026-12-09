@@ -9,7 +9,7 @@ import { today } from "@/lib/format";
 type Result = { error?: string; ok?: string };
 
 /** Statuses a child can be brought back from here. */
-const RETURNABLE = new Set(["suspended", "graduated"]);
+const RETURNABLE = new Set(["suspended", "graduated", "inactive"]);
 
 /**
  * Put a suspended or passed-out child back on the roll, at the centre and in
@@ -45,7 +45,7 @@ export async function reactivateStudent(_prev: unknown, form: FormData): Promise
     [studentId, session.id]);
   if (!s) return { error: "That student could not be found." };
   if (!RETURNABLE.has(s.status))
-    return { error: `${s.name} is ${s.status}, not suspended or passed out.` };
+    return { error: `${s.name} is ${s.status}, not suspended, inactive or passed out.` };
 
   const centre = await one<{ name: string }>(
     "SELECT name FROM centers WHERE id = $1 AND is_active", [centerId]);

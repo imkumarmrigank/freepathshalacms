@@ -13,6 +13,8 @@ export type SummaryRow = {
   obtained: number | null; passMark: number | null;
   /** recorded promotions only */
   movedOn: string | null; movedBy: string | null; reason: string | null;
+  /** the class teacher's (or manager's) remark on whether the child should move up */
+  remark: string | null; remarkBy: string | null;
 };
 
 export type SummaryFilter = {
@@ -33,11 +35,13 @@ async function previewRows(sessionId: number): Promise<SummaryRow[]> {
     query<{
       student_id: number; student: string; enrollment_no: string; center_id: number; center: string;
       class_id: number; class_name: string; sequence: number; section: string | null; decision: string;
+      remark: string | null; remark_by: string | null;
     }>(
       `SELECT s.id AS student_id, trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS student,
               s.enrollment_no, e.center_id, c.name AS center,
               e.class_level_id AS class_id, cl.name AS class_name, cl.sequence, e.section,
-              e.promotion_decision AS decision
+              e.promotion_decision AS decision, e.promotion_remarks AS remark,
+              (SELECT u.name FROM users u WHERE u.id = e.promotion_marked_by) AS remark_by
          FROM enrollments e
          JOIN students s ON s.id = e.student_id
          JOIN centers c ON c.id = e.center_id
@@ -62,7 +66,7 @@ async function previewRows(sessionId: number): Promise<SummaryRow[]> {
       centerId: k.center_id, center: k.center, classId: k.class_id, fromClass: k.class_name,
       toClass: next?.name ?? null, section: k.section, outcome, basis,
       obtained: v ? v.obtained : null, passMark: v ? Math.round(v.passMark * 10) / 10 : null,
-      movedOn: null, movedBy: null, reason: null,
+      movedOn: null, movedBy: null, reason: null, remark: k.remark, remarkBy: k.remark_by,
     };
   });
 }
@@ -73,13 +77,14 @@ async function recordedRows(sessionId: number): Promise<SummaryRow[]> {
     student_id: number; student: string; enrollment_no: string; center_id: number; center: string;
     class_id: number | null; from_class: string | null; to_class: string | null; section: string | null;
     decision: string; basis: string; moved_on: string; moved_by: string | null; reason: string | null;
-    recommended_by: string | null;
+    recommended_by: string | null; remark: string | null; remark_by: string | null;
   }>(
     `SELECT s.id AS student_id, trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS student,
             s.enrollment_no, c.id AS center_id, c.name AS center,
             m.from_class_level_id AS class_id, f.name AS from_class, t.name AS to_class, e.section,
             m.decision, m.basis, m.moved_on::text AS moved_on, u.name AS moved_by, m.reason,
-            m.recommended_by
+            m.recommended_by, e.promotion_remarks AS remark,
+            (SELECT u2.name FROM users u2 WHERE u2.id = e.promotion_marked_by) AS remark_by
        FROM promotion_moves m
        JOIN students s ON s.id = m.student_id
        LEFT JOIN enrollments e ON e.id = m.enrollment_id
@@ -98,6 +103,7 @@ async function recordedRows(sessionId: number): Promise<SummaryRow[]> {
     basis: r.basis as Basis, obtained: null, passMark: null,
     movedOn: String(r.moved_on).slice(0, 10), movedBy: r.moved_by,
     reason: [r.recommended_by, r.reason].filter(Boolean).join(": ") || null,
+    remark: r.remark, remarkBy: r.remark_by,
   }));
 }
 

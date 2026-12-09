@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { today } from "@/lib/format";
 import { redirect } from "next/navigation";
-import { requireUser, canTouchCenter } from "@/lib/auth";
+import { requireUser, canTouchCenter, effectiveTeacherIds } from "@/lib/auth";
 import { tx, query, one } from "@/lib/db";
 import { nextEnrollmentNo } from "@/lib/enrollment";
 import { currentSession } from "@/lib/queries";
@@ -331,23 +331,112 @@ export async function promoteNow(_prev: unknown, form: FormData) {
   return { ok: `Moved up to ${next.name}.` };
 }
 
-/** Flag whether this student should move up at the end of the session. */
+/**
+ * Whether this child should move up at the end of the session, and why, in the
+ * teacher's own words. The class teacher, the centre manager and the office can
+ * all set it; the last person to do so is recorded, and everyone who can open
+ * the child's page sees the remark.
+ */
 export async function setPromotionDecision(_prev: unknown, form: FormData) {
   const user = await requireUser();
-  if (isTeaching(user.role)) return { error: "Only managers can set promotion decisions." };
   const enrollmentId = Number(form.get("enrollment_id"));
   const decision = String(form.get("promotion_decision"));
-  const row = await one<{ center_id: number; student_id: number }>(
-    "SELECT center_id, student_id FROM enrollments WHERE id = $1", [enrollmentId],
-  );
+  const remarks = str(form, "promotion_remarks");
+  if (!["promote", "retain", "hold"].includes(decision))
+    return { error: "Choose promote, retain or hold." };
+  if (decision !== "promote" && !remarks)
+    return { error: "Say why — a child kept back or put on hold needs a remark the office can read." };
+
+  const row = await one<{
+    center_id: number; student_id: number; session_id: number; class_level_id: number; status: string;
+  }>(
+    "SELECT center_id, student_id, session_id, class_level_id, status FROM enrollments WHERE id = $1",
+    [enrollmentId]);
   if (!row) return { error: "Enrolment not found." };
   if (!canTouchCenter(user, row.center_id))
     return { error: "This student belongs to another centre." };
+  if (user.role === "mentor" || user.role === "auditor")
+    return { error: "Only the class teacher, the centre manager or the office can set this." };
+  if (isTeaching(user.role)) {
+    const allotted = await one<{ id: number }>(
+      `SELECT id FROM teacher_classes
+        WHERE user_id = ANY($1::bigint[]) AND session_id = $2 AND class_level_id = $3`,
+      [effectiveTeacherIds(user), row.session_id, row.class_level_id]);
+    if (!allotted) return { error: "You are not allotted to this class. Ask your centre manager." };
+  }
 
-  await query("UPDATE enrollments SET promotion_decision = $2 WHERE id = $1",
-    [enrollmentId, decision]);
+  await query(
+    `UPDATE enrollments
+        SET promotion_decision = $2, promotion_remarks = $3,
+            promotion_marked_by = $4, promotion_marked_at = now()
+      WHERE id = $1`,
+    [enrollmentId, decision, remarks, user.uid]);
   revalidatePath(`/students/${row.student_id}`);
-  return { ok: "Promotion decision saved." };
+  return { ok: "Saved. The office can now see your remark." };
+}
+
+
+/** The class teacher, the centre manager or the office — never a mentor or auditor. */
+async function canWorkOnChild(
+  user: Awaited<ReturnType<typeof requireUser>>, studentId: number,
+): Promise<string | null> {
+  const child = await one<{ center_id: number; session_id: number | null; class_level_id: number | null }>(
+    `SELECT s.center_id, e.session_id, e.class_level_id
+       FROM students s
+       LEFT JOIN enrollments e ON e.student_id = s.id
+        AND e.session_id = (SELECT id FROM academic_sessions WHERE is_current LIMIT 1)
+      WHERE s.id = $1`, [studentId]);
+  if (!child) return "Student not found.";
+  if (!canTouchCenter(user, child.center_id)) return "This student belongs to another centre.";
+  if (user.role === "mentor" || user.role === "auditor")
+    return "Only the class teacher, the centre manager or the office can do this.";
+  if (isTeaching(user.role)) {
+    const allotted = child.session_id && child.class_level_id && await one<{ id: number }>(
+      `SELECT id FROM teacher_classes
+        WHERE user_id = ANY($1::bigint[]) AND session_id = $2 AND class_level_id = $3`,
+      [effectiveTeacherIds(user), child.session_id, child.class_level_id]);
+    if (!allotted) return "You are not allotted to this class. Ask your centre manager.";
+  }
+  return null;
+}
+
+/**
+ * "This child will be away from here to there, because ...". While it runs the
+ * child is not counted as having stopped coming; if they are not back within
+ * 7 days of the end date they go off the roll with this reason on them.
+ */
+export async function addAbsenceNote(_prev: unknown, form: FormData) {
+  const user = await requireUser();
+  const studentId = Number(form.get("student_id"));
+  const start = str(form, "start_date");
+  const end = str(form, "end_date");
+  const reason = str(form, "reason");
+  if (!start || !end) return { error: "Give the first and the last day of the absence." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end))
+    return { error: "Those dates are not valid." };
+  if (end < start) return { error: "The last day cannot be before the first day." };
+  if (!reason) return { error: "Say why the child will be away." };
+  const denied = await canWorkOnChild(user, studentId);
+  if (denied) return { error: denied };
+
+  await query(
+    `INSERT INTO student_absence_notes (student_id, start_date, end_date, reason, created_by)
+     VALUES ($1,$2,$3,$4,$5)`, [studentId, start, end, reason, user.uid]);
+  revalidatePath(`/students/${studentId}`);
+  return { ok: "Saved. The child will not be taken off the roll while away; if they are not back within 7 days of the last day, they will be." };
+}
+
+export async function cancelAbsenceNote(_prev: unknown, form: FormData) {
+  const user = await requireUser();
+  const id = Number(form.get("id"));
+  const note = await one<{ student_id: number }>(
+    "SELECT student_id FROM student_absence_notes WHERE id = $1 AND cancelled_at IS NULL", [id]);
+  if (!note) return { error: "That note is already gone." };
+  const denied = await canWorkOnChild(user, note.student_id);
+  if (denied) return { error: denied };
+  await query("UPDATE student_absence_notes SET cancelled_at = now() WHERE id = $1", [id]);
+  revalidatePath(`/students/${note.student_id}`);
+  return { ok: "Removed." };
 }
 
 

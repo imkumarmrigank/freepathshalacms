@@ -16,6 +16,14 @@ const COPY = {
     count: "Suspended",
     hint: "expected to be able to return",
   },
+  inactive: {
+    title: "Inactive students",
+    subtitle: "Children taken off the roll for not coming — the remark says why. Bring them back when they return",
+    path: "/manage/inactive",
+    reason: "Remark",
+    count: "Inactive",
+    hint: "off the roll, can be brought back",
+  },
   graduated: {
     title: "Passed out students",
     subtitle: "Children who have moved on to a formal school",
@@ -33,7 +41,7 @@ const COPY = {
 export default async function OffRollPage({
   status, searchParams,
 }: {
-  status: "suspended" | "graduated";
+  status: "suspended" | "graduated" | "inactive";
   searchParams: Promise<{ center?: string; q?: string }>;
 }) {
   await requireRole("super_admin", "admin");

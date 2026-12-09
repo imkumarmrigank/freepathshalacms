@@ -109,6 +109,7 @@ function Student({ r, sessionId, recorded }: { r: SummaryRow; sessionId: number;
         <div className="bg-[#fafaff] px-4 py-3 pl-11 text-[13px]">
           <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
             <Fact label="Decided by" value={BASIS_LABEL[r.basis]} />
+            {r.remark && <Fact label={`Teacher's remark${r.remarkBy ? ` (${r.remarkBy})` : ""}`} value={r.remark} />}
             {recorded
               ? <><Fact label="Date moved" value={r.movedOn ? fmtDate(r.movedOn) : "—"} />
                   <Fact label="Moved by" value={r.movedBy ?? "—"} />

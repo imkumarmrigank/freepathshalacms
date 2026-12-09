@@ -1,13 +1,13 @@
 "use client";
 import { useActionState, useState } from "react";
-import { changeClass, promoteNow, setPromotionDecision } from "../actions";
+import { changeClass, promoteNow } from "../actions";
 import { FormMessage } from "@/components/form";
 import { PTM_RECOMMENDER, RECOMMENDERS } from "@/lib/promotion-meta";
 
 export default function EnrollmentControls({
-  enrollmentId, classLevelId, decision, classes, nextClassName, meetings,
+  enrollmentId, classLevelId, classes, nextClassName, meetings,
 }: {
-  enrollmentId: number; classLevelId: number; decision: string;
+  enrollmentId: number; classLevelId: number;
   classes: { id: number; name: string }[];
   /** the class above this one, or null when the child is already at the top */
   nextClassName: string | null;
@@ -15,7 +15,6 @@ export default function EnrollmentControls({
   meetings: { id: number; label: string }[];
 }) {
   const [moveState, moveAction] = useActionState(changeClass, null);
-  const [decState, decAction] = useActionState(setPromotionDecision, null);
   const [upState, upAction] = useActionState(promoteNow, null);
   const [recommender, setRecommender] = useState<string>(RECOMMENDERS[0]);
 
@@ -23,7 +22,6 @@ export default function EnrollmentControls({
     <div className="mt-4 space-y-3 border-t border-[var(--border)] pt-4">
       <FormMessage state={upState} />
       <FormMessage state={moveState} />
-      <FormMessage state={decState} />
 
       {nextClassName && (
         <form action={upAction} className="rounded-[10px] bg-[#fafaff] p-3">
@@ -86,18 +84,6 @@ export default function EnrollmentControls({
         <button className="btn btn-ghost btn-sm mb-[1px] h-[38px]" type="submit">Move</button>
       </form>
 
-      <form action={decAction} className="flex items-end gap-2">
-        <label className="flex-1">
-          <span className="mb-1.5 block text-[13px] font-medium text-[var(--muted)]">At end of session</span>
-          <select className="select" name="promotion_decision" defaultValue={decision}>
-            <option value="promote">Promote to next class</option>
-            <option value="retain">Retain in same class</option>
-            <option value="hold">Hold — decide later</option>
-          </select>
-        </label>
-        <input type="hidden" name="enrollment_id" value={enrollmentId} />
-        <button className="btn btn-ghost btn-sm mb-[1px] h-[38px]" type="submit">Set</button>
-      </form>
     </div>
   );
 }

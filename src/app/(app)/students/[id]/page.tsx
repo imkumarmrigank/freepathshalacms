@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { canTouchCenter, requireFeature } from "@/lib/auth";
+import { canTouchCenter, effectiveTeacherIds, requireFeature } from "@/lib/auth";
 import { one, query } from "@/lib/db";
 import { listClasses } from "@/lib/queries";
 import { Alert, Avatar, Badge, Card, Empty, Meter, PageHeader } from "@/components/ui";
@@ -19,6 +19,8 @@ import SiblingMark from "@/components/SiblingMark";
 import TransportMark from "@/components/TransportMark";
 import { siblingMark } from "@/lib/siblings";
 import EnrollmentControls from "./EnrollmentControls";
+import PromotionCard from "./PromotionCard";
+import AbsenceCard from "./AbsenceCard";
 import TransportCard from "./TransportCard";
 import { isGlobalRole, isTeaching } from "@/lib/roles";
 import { getT } from "@/lib/i18n";
@@ -46,7 +48,7 @@ export default async function StudentPage({
   const sid = Number(id);
 
   const t = await getT();
-  const student = await one<Student & { center_name: string; dropout_marked_by_name: string | null }>(
+  const student = await one<Student & { center_name: string; dropout_marked_by_name: string | null; left_reason: string | null; left_on: string | null }>(
     `SELECT s.*, c.name AS center_name,
             (SELECT u.name FROM users u WHERE u.id = s.dropout_marked_by) AS dropout_marked_by_name
        FROM students s
@@ -61,10 +63,13 @@ export default async function StudentPage({
       id: number; session_name: string; class_name: string; class_level_id: number;
       section: string | null; roll_no: number | null; source: string; status: string;
       enrolled_on: string; is_current: boolean; promotion_decision: string;
+      promotion_remarks: string | null; promotion_marked_at: string | null; promotion_by: string | null;
+      session_id: number;
     }>(
       `SELECT e.id, ses.name AS session_name, cl.name AS class_name, e.class_level_id,
               e.section, e.roll_no, e.source, e.status, e.enrolled_on,
-              ses.is_current, e.promotion_decision
+              ses.is_current, e.promotion_decision, e.promotion_remarks, e.promotion_marked_at,
+              e.session_id, (SELECT u.name FROM users u WHERE u.id = e.promotion_marked_by) AS promotion_by
          FROM enrollments e
          JOIN academic_sessions ses ON ses.id = e.session_id
          JOIN class_levels cl ON cl.id = e.class_level_id
@@ -128,7 +133,64 @@ export default async function StudentPage({
     [sid],
   );
 
+  const absenceNotes = await query<{
+    id: number; start_date: string; end_date: string; reason: string; noted_by: string | null;
+    created_at: string; cancelled: boolean;
+  }>(
+    `SELECT n.id, n.start_date, n.end_date, n.reason, u.name AS noted_by, n.created_at,
+            (n.cancelled_at IS NOT NULL) AS cancelled
+       FROM student_absence_notes n LEFT JOIN users u ON u.id = n.created_by
+      WHERE n.student_id = $1 ORDER BY n.end_date DESC, n.id DESC`, [sid]);
   const currentEnr = enrollments.find((e) => e.is_current);
+  // a short brief for whoever decides on promotion: the year's marks, the
+  // promotional tests, attendance and any referral, all for the current session
+  const brief = currentEnr ? await (async () => {
+    const sess = currentEnr.session_id;
+    const [att, tests, year, flags] = await Promise.all([
+      one<{ present: string; total: string }>(
+        `SELECT count(*) FILTER (WHERE status IN ('present','late','half_day')) AS present,
+                count(*) FILTER (WHERE status <> 'holiday') AS total
+           FROM student_attendance WHERE student_id = $1 AND session_id = $2`, [sid, sess]),
+      query<{ title: string; obtained: string; max: string }>(
+        `SELECT COALESCE(x.term_label, x.title) AS title, min(x.exam_date) AS d,
+                sum(CASE WHEN m.is_absent THEN 0 ELSE COALESCE(m.marks_obtained, 0) END) AS obtained,
+                sum(x.max_marks) AS max
+           FROM exam_marks m JOIN exams x ON x.id = m.exam_id
+          WHERE m.student_id = $1 AND x.session_id = $2 AND x.exam_type <> 'monthly'
+            AND (m.marks_obtained IS NOT NULL OR m.is_absent)
+          GROUP BY COALESCE(x.term_label, x.title) ORDER BY d`, [sid, sess]),
+      one<{ obtained: string | null; max: string | null; pass: string | null; papers: string }>(
+        `SELECT sum(CASE WHEN m.is_absent THEN 0 ELSE COALESCE(m.marks_obtained, 0) END) AS obtained,
+                sum(x.max_marks) AS max, sum(COALESCE(x.pass_marks, x.max_marks / 3.0)) AS pass,
+                count(*) AS papers
+           FROM exam_marks m JOIN exams x ON x.id = m.exam_id
+          WHERE m.student_id = $1 AND x.session_id = $2
+            AND (m.marks_obtained IS NOT NULL OR m.is_absent)`, [sid, sess]),
+      one<{ n: string }>(
+        "SELECT count(*) AS n FROM counselling_flags WHERE student_id = $1 AND session_id = $2", [sid, sess]),
+    ]);
+    const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
+    const yObt = Number(year?.obtained ?? 0), yMax = Number(year?.max ?? 0);
+    return {
+      attendancePct: att && Number(att.total) > 0 ? pct(Number(att.present), Number(att.total)) : null,
+      daysMarked: Number(att?.total ?? 0),
+      promotional: tests.map((t) => ({ title: t.title, pct: pct(Number(t.obtained), Number(t.max)),
+        obtained: Number(t.obtained), max: Number(t.max) })),
+      yearPct: Number(year?.papers ?? 0) > 0 ? pct(yObt, yMax) : null,
+      wouldPass: Number(year?.papers ?? 0) > 0 ? yObt >= Number(year?.pass ?? 0) : null,
+      flagOpen: flag ? { urgency: flag.urgency, reasons: flag.reasons ?? [], note: flag.note } : null,
+      flagsThisYear: Number(flags?.n ?? 0),
+    };
+  })() : null;
+
+  // the class teacher, the centre manager and the office may give an opinion
+  let canSetPromotion = user.role !== "mentor" && user.role !== "auditor";
+  if (canSetPromotion && currentEnr && isTeaching(user.role)) {
+    canSetPromotion = Boolean(await one<{ id: number }>(
+      `SELECT id FROM teacher_classes
+        WHERE user_id = ANY($1::bigint[]) AND session_id = $2 AND class_level_id = $3`,
+      [effectiveTeacherIds(user), currentEnr.session_id, currentEnr.class_level_id]));
+  }
   // the class directly above the one they are in, for the promote-now control
   const ladder = classes.map((c) => c.id);
   const atIndex = currentEnr ? ladder.indexOf(currentEnr.class_level_id) : -1;
@@ -326,6 +388,29 @@ export default async function StudentPage({
               markedAt={student.dropout_marked_at} />
           )}
 
+          {student.status === "inactive" && (
+            <Card>
+              <h2 className="mb-1 text-[15px] font-semibold text-[var(--bad)]">Off the roll — inactive</h2>
+              <p className="text-[13px]">{student.left_reason ?? "No remark recorded."}</p>
+              {student.left_on && (
+                <p className="mt-1 text-[12px] text-[var(--faint)]">Since {fmtDate(student.left_on)}</p>
+              )}
+            </Card>
+          )}
+
+          {student.status === "active" && (
+            <AbsenceCard studentId={student.id}
+              notes={absenceNotes.map((n) => ({ ...n, by: n.noted_by, start_date: String(n.start_date).slice(0, 10), end_date: String(n.end_date).slice(0, 10), created_at: fmtDate(n.created_at as unknown as Date) }))}
+              canEdit={canSetPromotion} />
+          )}
+
+          {currentEnr && currentEnr.status === "active" && student.status === "active" && (
+            <PromotionCard enrollmentId={currentEnr.id}
+              decision={currentEnr.promotion_decision} remarks={currentEnr.promotion_remarks}
+              markedBy={currentEnr.promotion_by} markedAt={currentEnr.promotion_marked_at}
+              canEdit={canSetPromotion} nextClassName={nextClassName} brief={brief} />
+          )}
+
           <Card>
             <h2 className="mb-3 text-[15px] font-semibold">{t("Enrolment history")}</h2>
             {enrollments.length === 0 ? (
@@ -381,7 +466,6 @@ export default async function StudentPage({
               <EnrollmentControls
                 enrollmentId={currentEnr.id}
                 classLevelId={currentEnr.class_level_id}
-                decision={currentEnr.promotion_decision}
                 classes={classes}
                 nextClassName={nextClassName}
                 meetings={interactions.map((i) => ({
