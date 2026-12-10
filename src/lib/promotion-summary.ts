@@ -35,12 +35,12 @@ async function previewRows(sessionId: number): Promise<SummaryRow[]> {
     query<{
       student_id: number; student: string; enrollment_no: string; center_id: number; center: string;
       class_id: number; class_name: string; sequence: number; section: string | null; decision: string;
-      remark: string | null; remark_by: string | null;
+      remark: string | null; remark_by: string | null; target_id: number | null;
     }>(
       `SELECT s.id AS student_id, trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS student,
               s.enrollment_no, e.center_id, c.name AS center,
               e.class_level_id AS class_id, cl.name AS class_name, cl.sequence, e.section,
-              e.promotion_decision AS decision, e.promotion_remarks AS remark,
+              e.promotion_decision AS decision, e.promote_to_class_id AS target_id, e.promotion_remarks AS remark,
               (SELECT u.name FROM users u WHERE u.id = e.promotion_marked_by) AS remark_by
          FROM enrollments e
          JOIN students s ON s.id = e.student_id
@@ -58,7 +58,9 @@ async function previewRows(sessionId: number): Promise<SummaryRow[]> {
     const v = verdicts.get(k.student_id);
     const { move, basis } = decideFor(k.decision, v);
     const next = move === "retain" ? { name: k.class_name }
-      : move === "promote" ? classes.find((cl) => cl.sequence > k.sequence) ?? null
+      : move === "promote"
+        ? (k.target_id ? classes.find((cl) => Number(cl.id) === Number(k.target_id) && cl.sequence > k.sequence) : undefined)
+          ?? classes.find((cl) => cl.sequence > k.sequence) ?? null
       : null;
     const outcome: Outcome = move === "hold" ? "hold" : !next ? "graduate" : move;
     return {

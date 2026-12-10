@@ -8,7 +8,8 @@ import { FormMessage } from "@/components/form";
 
 export type PromoteRow = {
   enrollmentId: number; studentId: number; name: string; enrollmentNo: string;
-  section: string | null; decision: string; remark: string | null; remarkBy: string | null;
+  section: string | null; decision: string; targetName: string | null;
+  remark: string | null; remarkBy: string | null;
   yearPct: number | null; passed: boolean | null;
 };
 
@@ -21,9 +22,9 @@ const DECISION_STYLE: Record<string, string> = {
 };
 
 export default function BulkPromote({
-  rows, nextClass, className, options, selected,
+  rows, targets, className, options, selected,
 }: {
-  rows: PromoteRow[]; nextClass: string | null; className: string;
+  rows: PromoteRow[]; targets: { id: number; name: string }[]; className: string;
   options: { value: string; label: string }[]; selected: string;
 }) {
   const router = useRouter();
@@ -31,6 +32,9 @@ export default function BulkPromote({
   const [ticked, setTicked] = useState<Set<number>>(new Set());
   const [decision, setDecision] = useState("promote");
   const [remarks, setRemarks] = useState("");
+  const nextClass = targets[0]?.name ?? null;
+  const [targetId, setTargetId] = useState<number | null>(targets[0]?.id ?? null);
+  const targetName = targets.find((t) => t.id === targetId)?.name ?? nextClass;
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -42,7 +46,7 @@ export default function BulkPromote({
   const pickSet = (ids: number[]) => setTicked(new Set(ids));
   const needsRemark = decision !== "promote";
   const chosen = rows.filter((r) => ticked.has(r.enrollmentId));
-  const outcome = decision === "promote" ? (nextClass ? `promoted to ${nextClass}` : "passed out")
+  const outcome = decision === "promote" ? (targetName ? `promoted to ${targetName}` : "passed out")
     : decision === "retain" ? "kept in the same class" : "put on hold";
   function review() {
     if (ticked.size === 0) return setProblem("Tick at least one student first.");
@@ -64,7 +68,7 @@ export default function BulkPromote({
             </select>
           </label>
           <p className="text-[13px] text-[var(--muted)]">
-            {nextClass ? <>Next class: <strong>{nextClass}</strong>.</> : "Highest class — the children pass out."}{" "}
+            {nextClass ? <>Next class in the ladder: <strong>{nextClass}</strong>; you can choose another below.</> : "Highest class — the children pass out."}{" "}
             This records your decision; the office runs the year-end move.
           </p>
         </div>
@@ -114,7 +118,7 @@ export default function BulkPromote({
                       )}
                     </td>
                     <td><span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${DECISION_STYLE[d] ?? DECISION_STYLE.auto}`}>
-                      {DECISION_LABEL[d] ?? d}</span></td>
+                      {DECISION_LABEL[d] ?? d}{d === "promote" && r.targetName ? ` → ${r.targetName}` : ""}</span></td>
                     <td className="max-w-[320px] text-[12.5px] text-[var(--muted)]">
                       {r.remark ?? "—"}{r.remarkBy && r.remark ? <span> — {r.remarkBy}</span> : null}
                     </td>
@@ -133,10 +137,21 @@ export default function BulkPromote({
           <span className="text-[13px] font-medium">{ticked.size} selected</span>
           <select className="input" name="promotion_decision" value={decision}
             onChange={(e) => setDecision(e.target.value)}>
-            <option value="promote">Promote{nextClass ? ` to ${nextClass}` : ""}</option>
+            <option value="promote">Promote (move up)</option>
             <option value="retain">Retain in the same class</option>
             <option value="hold">Hold — decide later</option>
           </select>
+          {decision === "promote" && targets.length > 0 && (
+            <label className="flex items-center gap-2 text-[13px]">
+              <span className="text-[var(--muted)]">to class</span>
+              <select className="input" name="target_class_id" value={targetId ?? ""}
+                onChange={(e) => setTargetId(Number(e.target.value))}>
+                {targets.map((t, i) => (
+                  <option key={t.id} value={t.id}>{t.name}{i === 0 ? " (next)" : ""}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <input className="input min-w-[220px] flex-1" name="promotion_remarks" value={remarks}
             onChange={(e) => setRemarks(e.target.value)}
             placeholder={needsRemark ? "Why? (required)" : "Remark for the office (optional)"} />

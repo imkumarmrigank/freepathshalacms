@@ -67,21 +67,23 @@ export default async function PromotionPage({
     query<{
       enrollment_id: number; student_id: number; student: string; enrollment_no: string;
       section: string | null; decision: string; marked_at: string | null; remark: string | null; remark_by: string | null;
+      target_name: string | null;
     }>(
       `SELECT e.id AS enrollment_id, s.id AS student_id,
               trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS student, s.enrollment_no,
               e.section, e.promotion_decision AS decision, e.promotion_marked_at AS marked_at, e.promotion_remarks AS remark,
-              (SELECT u.name FROM users u WHERE u.id = e.promotion_marked_by) AS remark_by
+              (SELECT u.name FROM users u WHERE u.id = e.promotion_marked_by) AS remark_by,
+              (SELECT t.name FROM class_levels t WHERE t.id = e.promote_to_class_id) AS target_name
          FROM enrollments e JOIN students s ON s.id = e.student_id
         WHERE e.session_id = $1 AND e.center_id = $2 AND e.class_level_id = $3
           AND e.status = 'active' AND s.status = 'active'
         ORDER BY e.section, s.first_name, s.last_name`,
       [session.id, pick.center_id, pick.class_level_id]),
     tx((c) => resultsForSession(c, session.id, pick.center_id)),
-    query<{ name: string }>(
-      `SELECT name FROM class_levels
+    query<{ id: number; name: string }>(
+      `SELECT id, name FROM class_levels
         WHERE is_active AND sequence > (SELECT sequence FROM class_levels WHERE id = $1)
-        ORDER BY sequence LIMIT 1`, [pick.class_level_id]),
+        ORDER BY sequence`, [pick.class_level_id]),
   ]);
 
   const rows: PromoteRow[] = kids.map((k) => {
@@ -90,7 +92,8 @@ export default async function PromotionPage({
     return {
       enrollmentId: Number(k.enrollment_id), studentId: Number(k.student_id),
       name: k.student, enrollmentNo: k.enrollment_no, section: k.section,
-      decision: k.marked_at ? k.decision : "auto", remark: k.remark, remarkBy: k.remark_by,
+      decision: k.marked_at ? k.decision : "auto", targetName: k.target_name,
+      remark: k.remark, remarkBy: k.remark_by,
       yearPct: has ? Math.round((v!.obtained / v!.max) * 1000) / 10 : null,
       passed: has ? v!.passed : null,
     };
@@ -103,7 +106,7 @@ export default async function PromotionPage({
       <BulkPromote
         key={`${pick.center_id}-${pick.class_level_id}`}
         rows={rows}
-        nextClass={next[0]?.name ?? null}
+        targets={next.map((c) => ({ id: Number(c.id), name: c.name }))}
         className={`${pick.class_name} · ${pick.center}`}
         options={opts.map((o) => ({
           value: `${o.center_id}-${o.class_level_id}`,

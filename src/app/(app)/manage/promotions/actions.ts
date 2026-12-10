@@ -26,7 +26,7 @@ export type PromotionResult = {
  * manager who has looked at the child knows something the marks do not. A child
  * with no marks at all moves up; there is nothing to hold them back on.
  *
- *  · promote  -> next class by sequence
+ *  · promote  -> the class the teacher chose, else the next class by sequence
  *  · retain   -> same class again
  *  · hold     -> left out of the run entirely
  *  · no next class (terminal) -> the student graduates and leaves the roll
@@ -61,9 +61,10 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
       const { rows: enrollments } = await c.query<{
         id: number; student_id: number; class_level_id: number; center_id: number;
         section: string | null; promotion_decision: string; class_sequence: number;
+        promote_to_class_id: number | null;
       }>(
         `SELECT e.id, e.student_id, e.class_level_id, e.center_id, e.section,
-                e.promotion_decision, cl.sequence AS class_sequence
+                e.promotion_decision, e.promote_to_class_id, cl.sequence AS class_sequence
            FROM enrollments e
            JOIN class_levels cl ON cl.id = e.class_level_id
            JOIN students s ON s.id = e.student_id
@@ -94,9 +95,14 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
         if (basis === "result") onResult++;
         if (move === "hold") { skipped++; continue; }
 
+        // the class the teacher chose, if they chose one and it is above this one;
+        // otherwise the next class in the ladder
+        const chosen = e.promote_to_class_id
+          ? classes.find((cl) => Number(cl.id) === Number(e.promote_to_class_id) && cl.sequence > e.class_sequence)
+          : undefined;
         const nextClass = move === "retain"
           ? { id: e.class_level_id }
-          : classes.find((cl) => cl.sequence > e.class_sequence);
+          : chosen ?? classes.find((cl) => cl.sequence > e.class_sequence);
 
         if (!nextClass) {
           // Highest class in the ladder — the student completes the programme.

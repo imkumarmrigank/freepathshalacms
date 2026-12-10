@@ -367,7 +367,7 @@ export async function setPromotionDecision(_prev: unknown, form: FormData) {
 
   await query(
     `UPDATE enrollments
-        SET promotion_decision = $2, promotion_remarks = $3,
+        SET promotion_decision = $2, promotion_remarks = $3, promote_to_class_id = NULL,
             promotion_marked_by = $4, promotion_marked_at = now()
       WHERE id = $1`,
     [enrollmentId, decision, remarks, user.uid]);
@@ -389,6 +389,8 @@ export async function bulkSetPromotion(_prev: unknown, form: FormData) {
   const ids = [...new Set(form.getAll("enrollment_id").map(Number))].filter((n) => Number.isInteger(n) && n > 0);
   const decision = String(form.get("promotion_decision"));
   const remarks = str(form, "promotion_remarks");
+  const targetRaw = Number(form.get("target_class_id"));
+  const target = decision === "promote" && Number.isInteger(targetRaw) && targetRaw > 0 ? targetRaw : null;
   if (ids.length === 0) return { error: "Tick at least one student first." };
   if (ids.length > 300) return { error: "That is too many at once. Do the class in two goes." };
   if (!["promote", "retain", "hold"].includes(decision))
@@ -399,9 +401,10 @@ export async function bulkSetPromotion(_prev: unknown, form: FormData) {
     return { error: "Only the class teacher, the centre manager or the office can set this." };
 
   const session = await currentSession();
-  const rows = await query<{ id: number; center_id: number; session_id: number; class_level_id: number }>(
-    `SELECT e.id, e.center_id, e.session_id, e.class_level_id
+  const rows = await query<{ id: number; center_id: number; session_id: number; class_level_id: number; sequence: number }>(
+    `SELECT e.id, e.center_id, e.session_id, e.class_level_id, cl.sequence
        FROM enrollments e JOIN students s ON s.id = e.student_id
+       JOIN class_levels cl ON cl.id = e.class_level_id
       WHERE e.id = ANY($1::bigint[]) AND e.status = 'active' AND s.status = 'active'`, [ids]);
   if (rows.length !== ids.length)
     return { error: "Some of these children are no longer on the roll. Reload the page and try again." };
@@ -418,12 +421,21 @@ export async function bulkSetPromotion(_prev: unknown, form: FormData) {
       return { error: "You are not allotted to one of these classes. Ask your centre manager." };
   }
 
+  // the class they are promoted to must be a real class above the one they are in
+  if (target !== null) {
+    const t = await one<{ sequence: number }>(
+      "SELECT sequence FROM class_levels WHERE id = $1 AND is_active", [target]);
+    if (!t) return { error: "That class does not exist. Reload the page and try again." };
+    if (rows.some((r) => Number(t.sequence) <= Number(r.sequence)))
+      return { error: "Choose a class above the one these children are in." };
+  }
+
   await query(
     `UPDATE enrollments
-        SET promotion_decision = $2, promotion_remarks = $3,
+        SET promotion_decision = $2, promotion_remarks = $3, promote_to_class_id = $5,
             promotion_marked_by = $4, promotion_marked_at = now()
       WHERE id = ANY($1::bigint[])`,
-    [ids, decision, remarks, user.uid]);
+    [ids, decision, remarks, user.uid, target]);
   revalidatePath("/promotion");
   const word = decision === "promote" ? "to be promoted" : decision === "retain" ? "to stay in the same class" : "on hold";
   return { ok: `Saved: ${ids.length} ${ids.length === 1 ? "student" : "students"} marked ${word}.` };
