@@ -377,6 +377,58 @@ export async function setPromotionDecision(_prev: unknown, form: FormData) {
 
 
 /** The class teacher, the centre manager or the office — never a mentor or auditor. */
+/**
+ * The teacher's say on a whole class at once: tick the children, choose
+ * promote / retain / hold, one remark for all of them. Each child is checked
+ * on its own with the same rules as the single-child card, and either every
+ * child is saved or none is. This records the decision only — the year-end run
+ * is still what moves a child to the next class.
+ */
+export async function bulkSetPromotion(_prev: unknown, form: FormData) {
+  const user = await requireUser();
+  const ids = [...new Set(form.getAll("enrollment_id").map(Number))].filter((n) => Number.isInteger(n) && n > 0);
+  const decision = String(form.get("promotion_decision"));
+  const remarks = str(form, "promotion_remarks");
+  if (ids.length === 0) return { error: "Tick at least one student first." };
+  if (ids.length > 300) return { error: "That is too many at once. Do the class in two goes." };
+  if (!["promote", "retain", "hold"].includes(decision))
+    return { error: "Choose promote, retain or hold." };
+  if (decision !== "promote" && !remarks)
+    return { error: "Say why — children kept back or put on hold need a remark the office can read." };
+  if (user.role === "mentor" || user.role === "auditor")
+    return { error: "Only the class teacher, the centre manager or the office can set this." };
+
+  const session = await currentSession();
+  const rows = await query<{ id: number; center_id: number; session_id: number; class_level_id: number }>(
+    `SELECT e.id, e.center_id, e.session_id, e.class_level_id
+       FROM enrollments e JOIN students s ON s.id = e.student_id
+      WHERE e.id = ANY($1::bigint[]) AND e.status = 'active' AND s.status = 'active'`, [ids]);
+  if (rows.length !== ids.length)
+    return { error: "Some of these children are no longer on the roll. Reload the page and try again." };
+  if (!session || rows.some((r) => r.session_id !== session.id))
+    return { error: "These are not this session's students. Reload the page." };
+  if (rows.some((r) => !canTouchCenter(user, r.center_id)))
+    return { error: "Some of these students belong to another centre." };
+  if (isTeaching(user.role)) {
+    const mine = await query<{ class_level_id: number }>(
+      `SELECT class_level_id FROM teacher_classes WHERE user_id = ANY($1::bigint[]) AND session_id = $2`,
+      [effectiveTeacherIds(user), session.id]);
+    const ok = new Set(mine.map((m) => Number(m.class_level_id)));
+    if (rows.some((r) => !ok.has(Number(r.class_level_id))))
+      return { error: "You are not allotted to one of these classes. Ask your centre manager." };
+  }
+
+  await query(
+    `UPDATE enrollments
+        SET promotion_decision = $2, promotion_remarks = $3,
+            promotion_marked_by = $4, promotion_marked_at = now()
+      WHERE id = ANY($1::bigint[])`,
+    [ids, decision, remarks, user.uid]);
+  revalidatePath("/promotion");
+  const word = decision === "promote" ? "to be promoted" : decision === "retain" ? "to stay in the same class" : "on hold";
+  return { ok: `Saved: ${ids.length} ${ids.length === 1 ? "student" : "students"} marked ${word}.` };
+}
+
 async function canWorkOnChild(
   user: Awaited<ReturnType<typeof requireUser>>, studentId: number,
 ): Promise<string | null> {

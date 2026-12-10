@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireUser, effectiveTeacherIds } from "@/lib/auth";
 import { query, one } from "@/lib/db";
 import { currentSession, resolveCenterId } from "@/lib/queries";
 import { Alert, Avatar, Badge, Card, Empty, StatCard } from "@/components/ui";
 import { fmtDate, fullName, today } from "@/lib/format";
 import { eventsBetween } from "@/lib/calendar";
 import { EVENT_LABEL, EVENT_TONE } from "@/lib/calendar-meta";
-import { isGlobalRole, canAdmitStudents, can } from "@/lib/roles";
+import { isGlobalRole, isTeaching, canAdmitStudents, can } from "@/lib/roles";
 import { counsellingLoad, strugglingStudents } from "@/lib/statistics";
 import { standings } from "@/lib/audits";
 import { awayToday, pendingLeaveCount, staffToday } from "@/lib/leave";
@@ -227,6 +227,17 @@ export default async function Dashboard({
   const totalStudents = byStatus.reduce((n, b) => n + b.n, 0);
 
   const hour = new Date().getHours();
+  // a teacher's own class: how many children still wait for a promotion decision
+  const promo = (isTeaching(user.role)) ? await one<{ total: string; undecided: string }>(
+    `SELECT count(*) AS total,
+            sum(CASE WHEN e.promotion_marked_at IS NULL THEN 1 ELSE 0 END) AS undecided
+       FROM enrollments e JOIN students s ON s.id = e.student_id
+      WHERE e.session_id = $1 AND e.status = 'active' AND s.status = 'active'
+        AND EXISTS (SELECT 1 FROM teacher_classes tc
+                     WHERE tc.user_id = ANY($2::bigint[]) AND tc.session_id = e.session_id
+                       AND tc.class_level_id = e.class_level_id AND tc.center_id = e.center_id)`,
+    [session.id, effectiveTeacherIds(user)]) : null;
+
   const t = await getT();
   const greeting = hour < 12 ? t("Good morning")
     : hour < 17 ? t("Good afternoon") : t("Good evening");
@@ -268,6 +279,21 @@ export default async function Dashboard({
           {user.centerName ?? t("All centres")} · {t("Session {s}", { s: session.name })}
         </p>
       </div>
+
+      {promo && Number(promo.total) > 0 && (
+        <Link href="/promotion" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--border)] bg-white px-4 py-3 transition hover:-translate-y-0.5">
+          <div>
+            <div className="text-[14px] font-semibold">{t("Promote my class")}</div>
+            <div className="text-[13px] text-[var(--muted)]">
+              {Number(promo.undecided) > 0
+                ? t("{n} of {total} children are waiting for your promotion decision",
+                    { n: promo.undecided, total: promo.total })
+                : t("You have decided for all {total} children", { total: promo.total })}
+            </div>
+          </div>
+          <span className="btn btn-primary">{t("Promote several at once")}</span>
+        </Link>
+      )}
 
       {byStatus.length > 0 && (
         <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
