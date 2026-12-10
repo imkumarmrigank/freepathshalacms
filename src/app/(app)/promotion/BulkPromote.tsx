@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { bulkSetPromotion } from "../students/actions";
 import { Card } from "@/components/ui";
@@ -31,6 +31,9 @@ export default function BulkPromote({
   const [ticked, setTicked] = useState<Set<number>>(new Set());
   const [decision, setDecision] = useState("promote");
   const [remarks, setRemarks] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const all = rows.map((r) => r.enrollmentId);
   const passers = useMemo(() => rows.filter((r) => r.passed === true).map((r) => r.enrollmentId), [rows]);
@@ -38,6 +41,15 @@ export default function BulkPromote({
   const toggle = (id: number) => setTicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const pickSet = (ids: number[]) => setTicked(new Set(ids));
   const needsRemark = decision !== "promote";
+  const chosen = rows.filter((r) => ticked.has(r.enrollmentId));
+  const outcome = decision === "promote" ? (nextClass ? `promoted to ${nextClass}` : "passed out")
+    : decision === "retain" ? "kept in the same class" : "put on hold";
+  function review() {
+    if (ticked.size === 0) return setProblem("Tick at least one student first.");
+    if (needsRemark && !remarks.trim()) return setProblem("Say why — a remark is needed to retain or hold.");
+    setProblem(null);
+    setConfirming(true);
+  }
   const verb = decision === "promote" ? "Promote" : decision === "retain" ? "Retain" : "Hold";
 
   return (
@@ -114,7 +126,7 @@ export default function BulkPromote({
         </div>
       </Card>
 
-      <form action={action}
+      <form ref={formRef} action={action}
         className="fixed inset-x-0 bottom-[3.75rem] z-30 border-t border-[var(--border)] bg-white px-4 py-3 shadow-[0_-4px_16px_rgba(16,24,40,0.08)] lg:bottom-0 lg:left-[236px] no-print">
         {[...ticked].map((id) => <input key={id} type="hidden" name="enrollment_id" value={id} />)}
         <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-3">
@@ -128,12 +140,56 @@ export default function BulkPromote({
           <input className="input min-w-[220px] flex-1" name="promotion_remarks" value={remarks}
             onChange={(e) => setRemarks(e.target.value)}
             placeholder={needsRemark ? "Why? (required)" : "Remark for the office (optional)"} />
-          <button type="submit" className="btn btn-primary" disabled={pending || ticked.size === 0}>
+          <button type="button" className="btn btn-primary" disabled={pending} onClick={review}>
             {pending ? "Saving…" : `${verb} ${ticked.size} ${ticked.size === 1 ? "student" : "students"}`}
           </button>
         </div>
-        <div className="mx-auto mt-1 max-w-[1120px]"><FormMessage state={state} /></div>
+        <div className="mx-auto mt-1 max-w-[1120px]">
+          {problem && <p className="text-[13px] text-[#b42318]">{problem}</p>}
+          <FormMessage state={state} />
+        </div>
       </form>
+
+      {confirming && (
+        <div role="dialog" aria-modal="true" aria-label="Confirm promotion"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-4 no-print"
+          onClick={() => setConfirming(false)}>
+          <div className="flex max-h-[85vh] w-full max-w-[520px] flex-col rounded-[14px] bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="border-b border-[var(--border)] px-5 py-4">
+              <h2 className="text-[17px] font-semibold">Please confirm</h2>
+              <p className="mt-1 text-[13.5px] text-[var(--muted)]">
+                You are about to mark <strong className="text-[var(--text)]">{chosen.length} {chosen.length === 1 ? "student" : "students"}</strong>{" "}
+                of {className} as <strong className="text-[var(--text)]">{outcome}</strong>.
+              </p>
+            </div>
+            <ol className="min-h-0 flex-1 list-decimal overflow-y-auto px-9 py-3 text-[13.5px]">
+              {chosen.map((r) => (
+                <li key={r.enrollmentId} className="py-0.5">
+                  {r.name} <span className="text-[12px] text-[var(--muted)]">· {r.enrollmentNo}</span>
+                  {r.passed === false && decision === "promote" && (
+                    <span className="ml-1 text-[12px] text-[#b42318]">(below pass mark)</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {remarks.trim() && (
+              <p className="border-t border-[var(--border)] px-5 py-2 text-[13px] text-[var(--muted)]">
+                Remark: {remarks.trim()}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] px-5 py-3">
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)}>
+                Go back
+              </button>
+              <button type="button" className="btn btn-primary" autoFocus
+                onClick={() => { setConfirming(false); formRef.current?.requestSubmit(); }}>
+                Yes, {decision === "promote" ? "promote" : decision === "retain" ? "retain" : "hold"} these {chosen.length}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
