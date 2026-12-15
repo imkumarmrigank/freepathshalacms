@@ -31,8 +31,9 @@ export type PromotionResult = {
  *  · hold     -> left out of the run entirely
  *  · no next class (terminal) -> the student graduates and leaves the roll
  *
- * A student who already has an enrolment in the target session is skipped, so the
- * run is safe to repeat and safe to run per-centre.
+ * A student who already has an enrolment in the target session is skipped (or, when a
+ * teacher already promoted them, simply closed out), so the run is safe to repeat
+ * and safe to run per-centre.
  */
 export async function runPromotion(_prev: unknown, form: FormData): Promise<PromotionResult> {
   const user = await requireRole("super_admin");
@@ -88,7 +89,7 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
       );
       const runId = runRow[0].id;
 
-      let promoted = 0, retained = 0, graduated = 0, skipped = 0, onResult = 0;
+      let promoted = 0, retained = 0, graduated = 0, skipped = 0, onResult = 0, alreadyMoved = 0;
 
       for (const e of enrollments) {
         const { move, basis } = decideFor(e.promotion_decision, verdicts.get(e.student_id));
@@ -127,7 +128,15 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
            move === "retain" ? "retained" : "promoted"],
         );
 
-        if (ins.rowCount === 0) { skipped++; continue; }
+        if (ins.rowCount === 0) {
+          // already placed next session by the teacher's promotion: just close this year's enrolment
+          const done = await c.query("SELECT 1 FROM promotion_moves WHERE enrollment_id = $1 LIMIT 1", [e.id]);
+          if (done.rows.length > 0) {
+            await c.query("UPDATE enrollments SET status = 'completed' WHERE id = $1", [e.id]);
+            alreadyMoved++;
+          } else skipped++;
+          continue;
+        }
         await c.query("UPDATE enrollments SET status = 'completed' WHERE id = $1", [e.id]);
         await c.query(
           `INSERT INTO promotion_moves (run_id, student_id, enrollment_id, session_id,
@@ -150,7 +159,7 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
         await c.query("UPDATE academic_sessions SET is_locked = TRUE WHERE id = $1", [fromId]);
       }
 
-      return { promoted, retained, graduated, skipped, onResult, from: from.name, to: to.name };
+      return { promoted: promoted + alreadyMoved, retained, graduated, skipped, onResult, from: from.name, to: to.name };
     });
 
     await forgetCurrentSession();

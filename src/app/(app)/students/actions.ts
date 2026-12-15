@@ -381,7 +381,7 @@ export async function setPromotionDecision(_prev: unknown, form: FormData) {
  * The teacher's say on a whole class at once: tick the children, choose
  * promote / retain / hold, one remark for all of them. Each child is checked
  * on its own with the same rules as the single-child card, and either every
- * child is saved or none is. This records the decision only — the year-end run
+ * child is saved or none is. Promote also places the child in next session's class; retain and hold only record the decision — the year-end run
  * is still what moves a child to the next class.
  */
 export async function bulkSetPromotion(_prev: unknown, form: FormData) {
@@ -430,14 +430,62 @@ export async function bulkSetPromotion(_prev: unknown, form: FormData) {
       return { error: "Choose a class above the one these children are in." };
   }
 
-  await query(
-    `UPDATE enrollments
-        SET promotion_decision = $2, promotion_remarks = $3, promote_to_class_id = $5,
-            promotion_marked_by = $4, promotion_marked_at = now()
-      WHERE id = ANY($1::bigint[])`,
-    [ids, decision, remarks, user.uid, target]);
+  // children who have already been moved cannot be decided again from here
+  const already = await query<{ id: number }>(
+    "SELECT enrollment_id AS id FROM promotion_moves WHERE enrollment_id = ANY($1::bigint[])", [ids]);
+  if (already.length > 0)
+    return { error: `${already.length} of these children have already been moved to the next class. Reload the page.` };
+
+  // the session the children move into, when a teacher promotes them
+  const nextSession = decision === "promote" ? await one<{ id: number; name: string; start_date: string }>(
+    `SELECT id, name, start_date FROM academic_sessions
+      WHERE sequence > (SELECT sequence FROM academic_sessions WHERE id = $1)
+      ORDER BY sequence LIMIT 1`, [session.id]) : null;
+
+  const moved = await tx(async (c) => {
+    await c.query(
+      `UPDATE enrollments
+          SET promotion_decision = $2, promotion_remarks = $3, promote_to_class_id = $5,
+              promotion_marked_by = $4, promotion_marked_at = now()
+        WHERE id = ANY($1::bigint[])`,
+      [ids, decision, remarks, user.uid, target]);
+    if (decision !== "promote" || !nextSession) return 0;
+
+    // promoting moves the child into the next class of the next session straight away;
+    // this session's enrolment stays as it is until the year-end run closes it
+    const { rows: ladder } = await c.query<{ id: number; sequence: number }>(
+      "SELECT id, sequence FROM class_levels WHERE is_active ORDER BY sequence");
+    const { rows: kids } = await c.query<{
+      id: number; student_id: number; class_level_id: number; center_id: number; section: string | null;
+    }>("SELECT id, student_id, class_level_id, center_id, section FROM enrollments WHERE id = ANY($1::bigint[])", [ids]);
+    let n = 0;
+    for (const k of kids) {
+      const here = rows.find((r) => Number(r.id) === Number(k.id))!;
+      const to = (target ? ladder.find((l) => Number(l.id) === target) : undefined)
+        ?? ladder.find((l) => l.sequence > Number(here.sequence));
+      if (!to) continue; // top class: the year-end run passes them out
+      const ins = await c.query(
+        `INSERT INTO enrollments (student_id, session_id, class_level_id, center_id, section, enrolled_on, source)
+         VALUES ($1,$2,$3,$4,$5,$6,'promoted')
+         ON CONFLICT (student_id, session_id) DO NOTHING`,
+        [k.student_id, nextSession.id, to.id, k.center_id, k.section, nextSession.start_date]);
+      if (ins.rowCount === 0) continue; // already has a place next session; leave it alone
+      await c.query(
+        `INSERT INTO promotion_moves (student_id, enrollment_id, session_id, from_class_level_id,
+            to_class_level_id, decision, basis, moved_by, reason)
+         VALUES ($1,$2,$3,$4,$5,'promoted','manual',$6,$7)`,
+        [k.student_id, k.id, session.id, k.class_level_id, to.id, user.uid, remarks || null]);
+      n++;
+    }
+    return n;
+  });
   revalidatePath("/promotion");
-  const word = decision === "promote" ? "to be promoted" : decision === "retain" ? "to stay in the same class" : "on hold";
+  revalidatePath("/students");
+  if (decision === "promote")
+    return { ok: nextSession && moved > 0
+      ? `Done: ${moved} ${moved === 1 ? "student is" : "students are"} promoted and placed in the next class for ${nextSession.name}.`
+      : `Saved: ${ids.length} ${ids.length === 1 ? "student" : "students"} marked to be promoted.` };
+  const word = decision === "retain" ? "to stay in the same class" : "on hold";
   return { ok: `Saved: ${ids.length} ${ids.length === 1 ? "student" : "students"} marked ${word}.` };
 }
 

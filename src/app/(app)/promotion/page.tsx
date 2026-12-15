@@ -67,13 +67,15 @@ export default async function PromotionPage({
     query<{
       enrollment_id: number; student_id: number; student: string; enrollment_no: string;
       section: string | null; decision: string; marked_at: string | null; remark: string | null; remark_by: string | null;
-      target_name: string | null;
+      target_name: string | null; moved_to: string | null;
     }>(
       `SELECT e.id AS enrollment_id, s.id AS student_id,
               trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS student, s.enrollment_no,
               e.section, e.promotion_decision AS decision, e.promotion_marked_at AS marked_at, e.promotion_remarks AS remark,
               (SELECT u.name FROM users u WHERE u.id = e.promotion_marked_by) AS remark_by,
-              (SELECT t.name FROM class_levels t WHERE t.id = e.promote_to_class_id) AS target_name
+              (SELECT t.name FROM class_levels t WHERE t.id = e.promote_to_class_id) AS target_name,
+              (SELECT t2.name FROM promotion_moves m JOIN class_levels t2 ON t2.id = m.to_class_level_id
+                WHERE m.enrollment_id = e.id LIMIT 1) AS moved_to
          FROM enrollments e JOIN students s ON s.id = e.student_id
         WHERE e.session_id = $1 AND e.center_id = $2 AND e.class_level_id = $3
           AND e.status = 'active' AND s.status = 'active'
@@ -92,7 +94,7 @@ export default async function PromotionPage({
     return {
       enrollmentId: Number(k.enrollment_id), studentId: Number(k.student_id),
       name: k.student, enrollmentNo: k.enrollment_no, section: k.section,
-      decision: k.marked_at ? k.decision : "auto", targetName: k.target_name,
+      decision: k.marked_at ? k.decision : "auto", targetName: k.target_name, movedTo: k.moved_to,
       remark: k.remark, remarkBy: k.remark_by,
       yearPct: has ? Math.round((v!.obtained / v!.max) * 1000) / 10 : null,
       passed: has ? v!.passed : null,

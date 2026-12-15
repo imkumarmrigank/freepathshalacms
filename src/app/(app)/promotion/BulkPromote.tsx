@@ -8,7 +8,7 @@ import { FormMessage } from "@/components/form";
 
 export type PromoteRow = {
   enrollmentId: number; studentId: number; name: string; enrollmentNo: string;
-  section: string | null; decision: string; targetName: string | null;
+  section: string | null; decision: string; targetName: string | null; movedTo: string | null;
   remark: string | null; remarkBy: string | null;
   yearPct: number | null; passed: boolean | null;
 };
@@ -39,9 +39,9 @@ export default function BulkPromote({
   const [problem, setProblem] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
-  const all = rows.map((r) => r.enrollmentId);
-  const passers = useMemo(() => rows.filter((r) => r.passed === true).map((r) => r.enrollmentId), [rows]);
-  const undecided = useMemo(() => rows.filter((r) => !r.decision || r.decision === "auto").map((r) => r.enrollmentId), [rows]);
+  const all = rows.filter((r) => !r.movedTo).map((r) => r.enrollmentId);
+  const passers = useMemo(() => rows.filter((r) => !r.movedTo && r.passed === true).map((r) => r.enrollmentId), [rows]);
+  const undecided = useMemo(() => rows.filter((r) => !r.movedTo && (!r.decision || r.decision === "auto")).map((r) => r.enrollmentId), [rows]);
   const toggle = (id: number) => setTicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const pickSet = (ids: number[]) => setTicked(new Set(ids));
   const needsRemark = decision !== "promote";
@@ -69,7 +69,7 @@ export default function BulkPromote({
           </label>
           <p className="text-[13px] text-[var(--muted)]">
             {nextClass ? <>Next class in the ladder: <strong>{nextClass}</strong>; you can choose another below.</> : "Highest class — the children pass out."}{" "}
-            This records your decision; the office runs the year-end move.
+            Promoting places the child in the next class of the next session right away; retain and hold are recorded for the office.
           </p>
         </div>
       </Card>
@@ -92,7 +92,7 @@ export default function BulkPromote({
             <thead>
               <tr>
                 <th className="w-10"><input type="checkbox" aria-label="Select all"
-                  checked={rows.length > 0 && ticked.size === rows.length}
+                  checked={all.length > 0 && ticked.size === all.length}
                   onChange={(e) => pickSet(e.target.checked ? all : [])} /></th>
                 <th>Student</th><th>Section</th><th className="text-right">Year result</th>
                 <th>Your decision</th><th>Remark</th>
@@ -104,7 +104,7 @@ export default function BulkPromote({
                 return (
                   <tr key={r.enrollmentId} className={ticked.has(r.enrollmentId) ? "bg-[#f5f8ff]" : ""}>
                     <td><input type="checkbox" aria-label={`Select ${r.name}`}
-                      checked={ticked.has(r.enrollmentId)} onChange={() => toggle(r.enrollmentId)} /></td>
+                      checked={ticked.has(r.enrollmentId)} disabled={!!r.movedTo} onChange={() => toggle(r.enrollmentId)} /></td>
                     <td>
                       <Link href={`/students/${r.studentId}`} className="font-medium hover:text-[var(--brand)]">{r.name}</Link>
                       <div className="text-[12px] text-[var(--muted)]">{r.enrollmentNo}</div>
@@ -117,8 +117,13 @@ export default function BulkPromote({
                             {r.passed ? "pass" : "below pass mark"}</span></>
                       )}
                     </td>
-                    <td><span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${DECISION_STYLE[d] ?? DECISION_STYLE.auto}`}>
-                      {DECISION_LABEL[d] ?? d}{d === "promote" && r.targetName ? ` → ${r.targetName}` : ""}</span></td>
+                    <td>{r.movedTo ? (
+                      <span className="rounded-full bg-[#ecfdf3] px-2 py-0.5 text-[12px] font-medium text-[#067647]">
+                        Moved to {r.movedTo}</span>
+                    ) : (
+                      <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${DECISION_STYLE[d] ?? DECISION_STYLE.auto}`}>
+                        {DECISION_LABEL[d] ?? d}{d === "promote" && r.targetName ? ` → ${r.targetName}` : ""}</span>
+                    )}</td>
                     <td className="max-w-[320px] text-[12.5px] text-[var(--muted)]">
                       {r.remark ?? "—"}{r.remarkBy && r.remark ? <span> — {r.remarkBy}</span> : null}
                     </td>
@@ -176,6 +181,7 @@ export default function BulkPromote({
               <p className="mt-1 text-[13.5px] text-[var(--muted)]">
                 You are about to mark <strong className="text-[var(--text)]">{chosen.length} {chosen.length === 1 ? "student" : "students"}</strong>{" "}
                 of {className} as <strong className="text-[var(--text)]">{outcome}</strong>.
+                {decision === "promote" && targetName && " They will be placed in that class for the next session straight away."}
               </p>
             </div>
             <ol className="min-h-0 flex-1 list-decimal overflow-y-auto px-9 py-3 text-[13.5px]">
