@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireFeature } from "@/lib/auth";
-import { query } from "@/lib/db";
+import { query, one } from "@/lib/db";
 import { centersForUser, currentSession, listClasses, listSessions, resolveCenterId } from "@/lib/queries";
 import { Avatar, Badge, Card, Empty, Meter, PageHeader } from "@/components/ui";
 import Filters from "@/components/Filters";
@@ -121,6 +121,17 @@ export default async function StudentsPage({
 
   await fillSiblings(rows);
 
+  // children already promoted into the next session: shown at once, without waiting for the new session to start
+  const upcoming = cur && sessionId === cur.id ? await one<{ id: number; name: string; n: number }>(
+    `SELECT ns.id, ns.name, count(e.id) AS n
+       FROM academic_sessions ns
+       JOIN enrollments e ON e.session_id = ns.id AND e.source = 'promoted' AND e.status = 'active'
+       JOIN students s ON s.id = e.student_id
+      WHERE ns.sequence = (SELECT sequence + 1 FROM academic_sessions WHERE id = $1)
+        ${centerId ? "AND s.center_id = $2" : ""}${classId ? ` AND e.class_level_id = $${centerId ? 3 : 2}` : ""}
+      GROUP BY ns.id, ns.name`,
+    [cur.id, ...(centerId ? [centerId] : []), ...(classId ? [classId] : [])]) : null;
+
   const total = totalOf(rows);
   const office = canChangeSection(user.role);
   const t = await getT();
@@ -153,6 +164,19 @@ export default async function StudentsPage({
           options: ["active", "inactive", "suspended", "graduated", "transferred", "dropped"]
             .map((v) => ({ value: v, label: t(v[0].toUpperCase() + v.slice(1)) })) }]}
       />
+
+      {upcoming && Number(upcoming.n) > 0 && (
+        <Link href={`/students?${new URLSearchParams({
+          ...(Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && ["center", "class"].includes(k))) as Record<string, string>),
+          session: String(upcoming.id) })}`}
+          className="mt-4 flex items-center justify-between gap-3 rounded-[10px] border border-[#abefc6] bg-[#ecfdf3] px-4 py-3 text-[13.5px] text-[#067647] hover:bg-[#dcfae6]">
+          <span>
+            <strong>{Number(upcoming.n)}</strong> {Number(upcoming.n) === 1 ? "child has" : "children have"} already been
+            promoted into {upcoming.name}. See them in their new class.
+          </span>
+          <span className="font-medium">View →</span>
+        </Link>
+      )}
 
       <Card className="mt-4 overflow-hidden" pad={false}>
         {rows.length === 0 ? (
