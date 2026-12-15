@@ -442,6 +442,28 @@ export async function bulkSetPromotion(_prev: unknown, form: FormData) {
       WHERE sequence > (SELECT sequence FROM academic_sessions WHERE id = $1)
       ORDER BY sequence LIMIT 1`, [session.id]) : null;
 
+  // promote only into classes that have a teacher allotted for the next session
+  if (decision === "promote" && nextSession) {
+    const ladder = await query<{ id: number; sequence: number; name: string }>(
+      "SELECT id, sequence, name FROM class_levels WHERE is_active ORDER BY sequence");
+    const need = new Map<string, { centerId: number; classId: number; name: string }>();
+    for (const r of rows) {
+      const to = (target ? ladder.find((l) => Number(l.id) === target) : undefined)
+        ?? ladder.find((l) => l.sequence > Number(r.sequence));
+      if (to) need.set(`${r.center_id}-${to.id}`, { centerId: Number(r.center_id), classId: Number(to.id), name: to.name });
+    }
+    const missing: string[] = [];
+    for (const n of need.values()) {
+      const has = await one<{ id: number }>(
+        `SELECT id FROM teacher_classes WHERE session_id = $1 AND class_level_id = $2 AND center_id = $3 LIMIT 1`,
+        [nextSession.id, n.classId, n.centerId]);
+      if (!has) missing.push(n.name);
+    }
+    if (missing.length > 0)
+      return { error: `${[...new Set(missing)].join(", ")} has no teacher allotted for ${nextSession.name} yet. `
+        + "Ask your centre manager or the office to allot the class first, then promote." };
+  }
+
   const moved = await tx(async (c) => {
     await c.query(
       `UPDATE enrollments

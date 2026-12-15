@@ -24,7 +24,7 @@ const DECISION_STYLE: Record<string, string> = {
 export default function BulkPromote({
   rows, targets, className, options, selected,
 }: {
-  rows: PromoteRow[]; targets: { id: number; name: string }[]; className: string;
+  rows: PromoteRow[]; targets: { id: number; name: string; allotted: boolean }[]; className: string;
   options: { value: string; label: string }[]; selected: string;
 }) {
   const router = useRouter();
@@ -152,7 +152,8 @@ export default function BulkPromote({
               <select className="input" name="target_class_id" value={targetId ?? ""}
                 onChange={(e) => setTargetId(Number(e.target.value))}>
                 {targets.map((t, i) => (
-                  <option key={t.id} value={t.id}>{t.name}{i === 0 ? " (next)" : ""}</option>
+                  <option key={t.id} value={t.id} disabled={!t.allotted}>
+                    {t.name}{i === 0 ? " (next)" : ""}{t.allotted ? "" : " — no teacher allotted yet"}</option>
                 ))}
               </select>
             </label>

@@ -82,10 +82,16 @@ export default async function PromotionPage({
         ORDER BY e.section, s.first_name, s.last_name`,
       [session.id, pick.center_id, pick.class_level_id]),
     tx((c) => resultsForSession(c, session.id, pick.center_id)),
-    query<{ id: number; name: string }>(
-      `SELECT id, name FROM class_levels
-        WHERE is_active AND sequence > (SELECT sequence FROM class_levels WHERE id = $1)
-        ORDER BY sequence`, [pick.class_level_id]),
+    query<{ id: number; name: string; allotted: number }>(
+      `SELECT cl.id, cl.name,
+              EXISTS (SELECT 1 FROM teacher_classes tc
+                       WHERE tc.class_level_id = cl.id AND tc.center_id = $2
+                         AND tc.session_id = (SELECT n.id FROM academic_sessions n
+                               WHERE n.sequence > (SELECT sequence FROM academic_sessions WHERE id = $3)
+                               ORDER BY n.sequence LIMIT 1)) AS allotted
+         FROM class_levels cl
+        WHERE cl.is_active AND cl.sequence > (SELECT sequence FROM class_levels WHERE id = $1)
+        ORDER BY cl.sequence`, [pick.class_level_id, pick.center_id, session.id]),
   ]);
 
   const rows: PromoteRow[] = kids.map((k) => {
@@ -108,7 +114,7 @@ export default async function PromotionPage({
       <BulkPromote
         key={`${pick.center_id}-${pick.class_level_id}`}
         rows={rows}
-        targets={next.map((c) => ({ id: Number(c.id), name: c.name }))}
+        targets={next.map((c) => ({ id: Number(c.id), name: c.name, allotted: Boolean(Number(c.allotted)) }))}
         className={`${pick.class_name} · ${pick.center}`}
         options={opts.map((o) => ({
           value: `${o.center_id}-${o.class_level_id}`,
