@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireFeature } from "@/lib/auth";
 import { query } from "@/lib/db";
-import { centersForUser, currentSession, resolveCenterId } from "@/lib/queries";
+import { centersForUser, resolveCenterId } from "@/lib/queries";
 import { Avatar, Badge, Card, Empty, PageHeader, StatCard } from "@/components/ui";
 import Filters from "@/components/Filters";
 import AssignFollowUp from "./AssignFollowUp";
@@ -20,11 +20,12 @@ export default async function FollowUpsPage({
   const user = await requireFeature("followUps");
   const t = await getT();
   const sp = await searchParams;
-  const [centers, session] = await Promise.all([centersForUser(user), currentSession()]);
+  // a promise made to a parent stays owed when a new session starts
+  const centers = await centersForUser(user);
   const centerId = resolveCenterId(user, sp.center);
   const status = sp.status ?? "pending";
 
-  const params: unknown[] = [session?.id ?? 0, status];
+  const params: unknown[] = [status];
   let where = "";
   if (centerId) { params.push(centerId); where += ` AND i.center_id = $${params.length}`; }
 
@@ -35,7 +36,7 @@ export default async function FollowUpsPage({
                                    AND CURRENT_DATE + 7) AS due_soon,
             count(*) AS open_total
        FROM ptm_interactions i
-      WHERE i.follow_up_required AND i.session_id = $1 AND i.follow_up_status = $2 ${where}`,
+      WHERE i.follow_up_required AND i.follow_up_status = $1 ${where}`,
     params,
   );
 
@@ -61,7 +62,7 @@ export default async function FollowUpsPage({
        JOIN centers ce ON ce.id = i.center_id
        LEFT JOIN users u ON u.id = i.mentor_id
        LEFT JOIN class_levels cl ON cl.id = i.class_level_id
-      WHERE i.follow_up_required AND i.session_id = $1 AND i.follow_up_status = $2 ${where}
+      WHERE i.follow_up_required AND i.follow_up_status = $1 ${where}
       ORDER BY i.follow_up_date NULLS LAST, i.id
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,

@@ -38,6 +38,8 @@ export default async function Dashboard({
   const centerId = resolveCenterId(user, null);
   const scope = centerId ? " AND center_id = $2" : "";
   const p = (extra: unknown[] = []) => (centerId ? [...extra, centerId] : extra);
+  // for PTM and follow-up figures, which carry over from one session to the next
+  const anyScope = centerId ? " AND center_id = $1" : "";
 
   if (!session) {
     return (
@@ -89,8 +91,8 @@ export default async function Dashboard({
   const ptmsP = query<{ n: string }>(
     `SELECT count(*) AS n FROM ptm_interactions
       WHERE date_trunc('month', interaction_date) = date_trunc('month', CURRENT_DATE)
-        AND session_id = $1${scope}`,
-    p([session.id]),
+        ${anyScope}`,
+    p(),
   );
   const followUpsP = query<{
     overdue: string; due_today: string; this_week: string; pending: string;
@@ -101,8 +103,8 @@ export default async function Dashboard({
                                AND follow_up_date <= CURRENT_DATE + INTERVAL '7 days') AS this_week,
             count(*) AS pending
        FROM ptm_interactions
-      WHERE follow_up_required AND follow_up_status = 'pending' AND session_id = $1${scope}`,
-    p([session.id]),
+      WHERE follow_up_required AND follow_up_status = 'pending'${anyScope}`,
+    p(),
   );
   // Only children still on the roll are counted, the same population as the
   // roll itself — a child marked present in the morning and taken off the roll
@@ -128,9 +130,9 @@ export default async function Dashboard({
        FROM ptm_interactions i
        JOIN students s ON s.id = i.student_id
        LEFT JOIN users u ON u.id = i.mentor_id
-      WHERE i.session_id = $1 ${centerId ? "AND i.center_id = $2" : ""}
+      ${centerId ? "WHERE i.center_id = $1" : ""}
       ORDER BY i.interaction_date DESC, i.id DESC LIMIT 5`,
-    p([session.id]),
+    p(),
   );
 
   const upcomingP = query<{
@@ -140,9 +142,9 @@ export default async function Dashboard({
     `SELECT i.id, s.first_name, s.last_name, i.follow_up_date, i.follow_up_mode
        FROM ptm_interactions i JOIN students s ON s.id = i.student_id
       WHERE i.follow_up_required AND i.follow_up_status = 'pending'
-        AND i.session_id = $1 ${centerId ? "AND i.center_id = $2" : ""}
+        ${centerId ? "AND i.center_id = $1" : ""}
       ORDER BY i.follow_up_date NULLS LAST LIMIT 6`,
-    p([session.id]),
+    p(),
   );
 
   const upcomingEventsP = eventsBetween(

@@ -29,12 +29,13 @@ export default async function MeetingsPage() {
        FROM ptm_meetings m
        JOIN centers ce ON ce.id = m.center_id
        LEFT JOIN class_levels cl ON cl.id = m.class_level_id
-      WHERE m.session_id = $1 ${centerId ? "AND m.center_id = $2" : ""}
+      -- every session: a PTM booked before the year changed is still to be held
+      WHERE 1 = 1 ${centerId ? "AND m.center_id = $1" : ""}
       -- the ones still taking records first, today's at the very top
       ORDER BY CASE WHEN m.status IN ('scheduled','ongoing') THEN 0 ELSE 1 END,
                CASE WHEN m.meeting_date = CURRENT_DATE THEN 0 ELSE 1 END,
                m.meeting_date DESC, m.id DESC`,
-    centerId ? [session.id, centerId] : [session.id],
+    centerId ? [centerId] : [],
   );
 
   return (

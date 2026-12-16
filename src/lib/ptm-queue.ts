@@ -19,8 +19,8 @@ export async function ptmQueue(meetingId: number, sessionId: number): Promise<Qu
   }>(
     `SELECT m.id, m.title, m.meeting_date, m.center_id, c.name AS center_name, m.class_level_id
        FROM ptm_meetings m JOIN centers c ON c.id = m.center_id
-      WHERE m.id = $1 AND m.session_id = $2 AND m.status <> 'cancelled'`,
-    [meetingId, sessionId]);
+      WHERE m.id = $1 AND m.status <> 'cancelled'`,
+    [meetingId]);
   if (!m) return null;
 
   const params: unknown[] = [sessionId, m.center_id, meetingId];
@@ -34,6 +34,24 @@ export async function ptmQueue(meetingId: number, sessionId: number): Promise<Qu
       ORDER BY s.first_name, s.id`,
     params);
   return { ...m, students: students.map((s) => ({ id: s.id, name: s.name, recorded: Number(s.done) > 0 })) };
+}
+
+/**
+ * The session whose attendance and results are put in front of the parent: the
+ * current one once the child has a test mark in it, and until then the last
+ * session they do have marks in, so a PTM early in a new year is not blank.
+ */
+export async function ptmRecordSession(studentId: number, currentId: number): Promise<number> {
+  const r = await one<{ session_id: number }>(
+    `SELECT x.session_id
+       FROM exam_marks m
+       JOIN exams x ON x.id = m.exam_id
+       JOIN academic_sessions a ON a.id = x.session_id
+      WHERE m.student_id = $1
+        AND a.start_date <= (SELECT start_date FROM academic_sessions WHERE id = $2)
+      ORDER BY a.start_date DESC LIMIT 1`,
+    [studentId, currentId]);
+  return r ? r.session_id : currentId;
 }
 
 /** The next child still to do after this one, going round to the top; null when none is left. */

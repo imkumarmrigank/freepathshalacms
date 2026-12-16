@@ -28,8 +28,8 @@ export default async function NewInteractionPage({
         `SELECT m.id, m.title, m.meeting_date, m.center_id, ce.name AS center_name,
                 m.class_level_id
            FROM ptm_meetings m JOIN centers ce ON ce.id = m.center_id
-          WHERE m.id = $1 AND m.session_id = $2 AND m.status <> 'cancelled'`,
-        [Number(meetingParam), session.id])
+          WHERE m.id = $1 AND m.status <> 'cancelled'`,
+        [Number(meetingParam)])
     : null;
   if (lockedMeeting && !canTouchCenter(user, lockedMeeting.center_id))
     return <Alert kind="warn">That PTM belongs to another centre.</Alert>;
@@ -86,10 +86,10 @@ export default async function NewInteractionPage({
 
   const meetings = await query<{ id: number; title: string; meeting_date: string }>(
     `SELECT id, title, meeting_date FROM ptm_meetings
-      WHERE session_id = $1 AND status IN ('scheduled','ongoing') ${
-        centerId ? `AND center_id = $2` : ""}
+      WHERE status IN ('scheduled','ongoing') ${
+        centerId ? `AND center_id = $1` : ""}
       ORDER BY meeting_date DESC LIMIT 20`,
-    centerId ? [session.id, centerId] : [session.id],
+    centerId ? [centerId] : [],
   );
 
   return (

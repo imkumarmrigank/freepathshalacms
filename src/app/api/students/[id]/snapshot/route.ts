@@ -4,12 +4,14 @@ import { one, query } from "@/lib/db";
 import { currentSession } from "@/lib/queries";
 import { percentage } from "@/lib/exam-meta";
 import { can } from "@/lib/roles";
+import { ptmRecordSession } from "@/lib/ptm-queue";
 
 export const dynamic = "force-dynamic";
 
 /**
  * What the PTM form shows once a student is chosen: who they are, how their
- * attendance stands, and every test result recorded for them this session.
+ * attendance stands, and every test result recorded for them this session (or,
+ * until they have one, in their last session with results).
  */
 export async function GET(
   _req: Request,
@@ -48,11 +50,13 @@ export async function GET(
   if (!canTouchCenter(user, student.center_id))
     return NextResponse.json({ error: "Out of scope" }, { status: 403 });
 
+  const recordSession = await ptmRecordSession(studentId, session.id);
+
   const att = await one<{ present: string; marked: string }>(
     `SELECT count(*) FILTER (WHERE status IN ('present','late','half_day')) AS present,
             count(*) FILTER (WHERE status <> 'holiday') AS marked
        FROM student_attendance WHERE student_id = $1 AND session_id = $2`,
-    [studentId, session.id],
+    [studentId, recordSession],
   );
   const present = Number(att?.present ?? 0);
   const marked = Number(att?.marked ?? 0);
@@ -67,7 +71,7 @@ export async function GET(
        JOIN exams x ON x.id = m.exam_id
       WHERE m.student_id = $1 AND x.session_id = $2
       ORDER BY x.exam_date DESC, x.subject`,
-    [studentId, session.id],
+    [studentId, recordSession],
   );
 
   // group the subjects back under the test they belong to

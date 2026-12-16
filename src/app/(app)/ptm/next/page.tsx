@@ -28,9 +28,8 @@ export default async function NextCentrePage({
 
   const meetings = await query<{ id: number; center_id: number }>(
     `SELECT m.id, m.center_id FROM ptm_meetings m JOIN centers c ON c.id = m.center_id
-      WHERE m.session_id = $1 AND m.status IN ('scheduled','ongoing')
-      ORDER BY CASE WHEN m.meeting_date = CURRENT_DATE THEN 0 ELSE 1 END, c.code, m.meeting_date DESC`,
-    [session.id]);
+      WHERE m.status IN ('scheduled','ongoing')
+      ORDER BY CASE WHEN m.meeting_date = CURRENT_DATE THEN 0 ELSE 1 END, c.code, m.meeting_date DESC`);
   const others = (await Promise.all(
     meetings.filter((m) => m.id !== done?.id && canTouchCenter(user, m.center_id))
       .map((m) => ptmQueue(m.id, session.id)),

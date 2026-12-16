@@ -1,5 +1,5 @@
 "use server";
-import { nextInQueue, ptmQueue } from "@/lib/ptm-queue";
+import { nextInQueue, ptmQueue, ptmRecordSession } from "@/lib/ptm-queue";
 import { goTo } from "@/lib/go-to";
 import { revalidatePath } from "next/cache";
 import { today } from "@/lib/format";
@@ -79,7 +79,7 @@ export async function recordInteraction(_prev: unknown, form: FormData) {
     `SELECT count(*) FILTER (WHERE status IN ('present','late','half_day')) AS present,
             count(*) FILTER (WHERE status <> 'holiday') AS marked
        FROM student_attendance WHERE student_id = $1 AND session_id = $2`,
-    [studentId, session.id],
+    [studentId, await ptmRecordSession(studentId, session.id)],
   );
   const marked = Number(att?.marked ?? 0);
   const attendancePct = marked > 0

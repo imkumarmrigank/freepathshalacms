@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireFeature } from "@/lib/auth";
 import { query } from "@/lib/db";
-import { centersForUser, currentSession, listClasses, resolveCenterId } from "@/lib/queries";
+import { centersForUser, listClasses, resolveCenterId } from "@/lib/queries";
 import { Avatar, Badge, Card, Empty, PageHeader } from "@/components/ui";
 import Filters from "@/components/Filters";
 import FlagMark from "@/components/FlagMark";
@@ -24,13 +24,18 @@ export default async function PtmPage({
   const user = await requireFeature("ptm");
   const t = await getT();
   const sp = await searchParams;
-  const [centers, classes, session] = await Promise.all([
-    centersForUser(user), listClasses(), currentSession(),
+  // A parent conversation is history: it stays listed when a new session
+  // starts. The session is only a filter, for reading one year on its own.
+  const [centers, classes, sessions] = await Promise.all([
+    centersForUser(user), listClasses(),
+    query<{ id: number; name: string }>(
+      "SELECT id, name FROM academic_sessions ORDER BY start_date DESC"),
   ]);
   const centerId = resolveCenterId(user, sp.center);
 
-  const params: unknown[] = [session?.id ?? 0];
+  const params: unknown[] = [];
   let where = "";
+  if (Number(sp.session)) { params.push(Number(sp.session)); where += ` AND i.session_id = $${params.length}`; }
   if (centerId) { params.push(centerId); where += ` AND i.center_id = $${params.length}`; }
   if (sp.class) { params.push(Number(sp.class)); where += ` AND i.class_level_id = $${params.length}`; }
   if (sp.engagement) { params.push(sp.engagement); where += ` AND i.engagement = $${params.length}`; }
@@ -65,7 +70,7 @@ export default async function PtmPage({
        LEFT JOIN class_levels cl ON cl.id = i.class_level_id
        LEFT JOIN counselling_flags cf ON cf.student_id = s.id AND cf.status <> 'closed'
        ${SIBLING_JOIN}
-      WHERE i.session_id = $1 ${where}
+      WHERE 1 = 1 ${where}
       ORDER BY i.interaction_date DESC, i.id DESC
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
@@ -78,7 +83,8 @@ export default async function PtmPage({
   return (
     <>
       <PageHeader title={t("PTM interactions")}
-        subtitle={`${total} interaction${total === 1 ? "" : "s"} in ${session?.name ?? "this session"}`}
+        subtitle={`${total} interaction${total === 1 ? "" : "s"}${
+          sessions.find((s) => s.id === Number(sp.session))?.name.replace(/^/, " in ") ?? ""}`}
         right={
           <>
             <Link href="/ptm/meetings" className="btn btn-ghost">Scheduled PTMs</Link>
@@ -90,7 +96,9 @@ export default async function PtmPage({
         classes={classes}
         current={sp}
         searchPlaceholder={t("Search student or mentor")}
-        extra={[{ name: "engagement", label: t("All engagement"),
+        extra={[{ name: "session", label: t("All sessions"),
+          options: sessions.map((s) => ({ value: s.id, label: s.name })) },
+        { name: "engagement", label: t("All engagement"),
           options: ["attentive", "neutral", "resistant"]
             .map((v) => ({ value: v, label: t(engagementLabel(v)) })) }]}
       />
