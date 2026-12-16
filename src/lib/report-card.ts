@@ -1,6 +1,7 @@
 import "server-only";
 import { one, query } from "./db";
 import { isCoScholastic, percentage } from "./exam-meta";
+import { onRoll, sessionIsPast } from "./roll";
 
 export type Paper = {
   subject: string;
@@ -186,6 +187,7 @@ export async function classProgress(
   centerId: number | null,
   classLevelId: number | null,
 ) {
+  const past = await sessionIsPast(sessionId);
   const params: unknown[] = [sessionId];
   let where = "";
   if (centerId) { params.push(centerId); where += ` AND e.center_id = $${params.length}`; }
@@ -216,7 +218,7 @@ export async function classProgress(
            JOIN exams x ON x.id = em.exam_id
           GROUP BY em.student_id, x.session_id
        ) m ON m.student_id = s.id AND m.session_id = e.session_id
-      WHERE e.session_id = $1 AND e.status = 'active' AND s.status = 'active' ${where}
+      WHERE e.session_id = $1 AND ${onRoll(past)} ${where}
       ORDER BY ce.code, cl.sequence, e.roll_no NULLS LAST, s.first_name`,
     params,
   );

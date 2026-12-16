@@ -3,7 +3,7 @@ import { useActionState, useState } from "react";
 import { Badge, Card, Field } from "@/components/ui";
 import { FormMessage, Submit } from "@/components/form";
 import { deleteUnit, saveItems, saveUnit } from "../../syllabus/actions";
-import { TERM_LABELS, MONTH_LABELS } from "@/lib/term-calendar";
+import { labelsFor } from "@/lib/term-calendar";
 
 type Unit = {
   id: number; subject: string; term_no: number; month_no: number;
@@ -11,7 +11,10 @@ type Unit = {
 };
 
 /** Collapsed until opened: a class has a dozen months and most edits touch one. */
-export function UnitEditor({ unit, lines }: { unit: Unit; lines: string[] }) {
+export function UnitEditor({ unit, lines, calendarYear = false }: {
+  unit: Unit; lines: string[]; calendarYear?: boolean;
+}) {
+  const names = labelsFor(calendarYear);
   const [open, setOpen] = useState(false);
   const [headState, saveHead] = useActionState(saveUnit, null);
   const [itemState, saveLines] = useActionState(saveItems, null);
@@ -23,7 +26,7 @@ export function UnitEditor({ unit, lines }: { unit: Unit; lines: string[] }) {
         className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left">
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] font-semibold text-[var(--brand)]">
-            T{unit.term_no} M{unit.month_no} · {MONTH_LABELS[unit.term_no]?.[unit.month_no] ?? ""}
+            T{unit.term_no} M{unit.month_no} · {names.months[unit.term_no]?.[unit.month_no] ?? ""}
           </span>
           <span className="text-[14px] font-medium">{unit.subject}</span>
           {unit.heading && (
@@ -46,7 +49,7 @@ export function UnitEditor({ unit, lines }: { unit: Unit; lines: string[] }) {
               <Field label="Term *">
                 <select className="select" name="term_no" defaultValue={unit.term_no} required>
                   {[1,2,3].map((t) => (
-                    <option key={t} value={t}>{TERM_LABELS[t]}</option>
+                    <option key={t} value={t}>{names.terms[t]}</option>
                   ))}
                 </select>
               </Field>
@@ -91,9 +94,10 @@ export function UnitEditor({ unit, lines }: { unit: Unit; lines: string[] }) {
   );
 }
 
-export function NewUnit({ sessionId, classId, subjects }: {
-  sessionId: number; classId: number; subjects: string[];
+export function NewUnit({ sessionId, classId, subjects, calendarYear = false }: {
+  sessionId: number; classId: number; subjects: string[]; calendarYear?: boolean;
 }) {
+  const names = labelsFor(calendarYear);
   const [open, setOpen] = useState(false);
   const [state, action] = useActionState(saveUnit, null);
 
@@ -123,7 +127,7 @@ export function NewUnit({ sessionId, classId, subjects }: {
           <Field label="Term *">
             <select className="select" name="term_no" required defaultValue={1}>
               {[1,2,3].map((t) => (
-                <option key={t} value={t}>{TERM_LABELS[t]}</option>
+                <option key={t} value={t}>{names.terms[t]}</option>
               ))}
             </select>
           </Field>

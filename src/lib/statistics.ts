@@ -107,7 +107,7 @@ export async function byClass(sessionId: number, centerId: number | null) {
        FROM enrollments e
        JOIN class_levels cl ON cl.id = e.class_level_id
        LEFT JOIN student_attendance a ON a.enrollment_id = e.id
-      WHERE e.session_id = $1 AND e.status = 'active' ${where}
+      WHERE e.session_id = $1 AND e.status IN ('active', 'completed') ${where}
       GROUP BY cl.name, cl.sequence ORDER BY cl.sequence`,
     params,
   );
@@ -120,7 +120,7 @@ export async function byCentre(sessionId: number) {
             round(100.0 * count(a.*) FILTER (WHERE a.status IN ('present','late','half_day'))
                   / NULLIF(count(a.*) FILTER (WHERE a.status <> 'holiday'), 0), 1) AS attendance_pct
        FROM centers c
-       LEFT JOIN enrollments e ON e.center_id = c.id AND e.session_id = $1 AND e.status = 'active'
+       LEFT JOIN enrollments e ON e.center_id = c.id AND e.session_id = $1 AND e.status IN ('active', 'completed')
        LEFT JOIN student_attendance a ON a.enrollment_id = e.id
       WHERE c.is_active
       GROUP BY c.name, c.code ORDER BY c.code`,

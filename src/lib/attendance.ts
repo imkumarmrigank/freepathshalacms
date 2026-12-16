@@ -1,6 +1,7 @@
 import "server-only";
 import { one, query } from "./db";
 import { today } from "./format";
+import { currentSession } from "./queries";
 import { WEEK_OFF_KEY, parseWeekOff, isWeekOff } from "./week";
 
 /** Statuses a teacher may only award on the day itself. */
@@ -17,6 +18,18 @@ const LAST_CLOSED_KEY = "attendance.last_closed_date";
 async function setting(key: string, fallback: string) {
   const row = await one<{ value: string }>("SELECT value FROM app_settings WHERE key = $1", [key]);
   return row?.value ?? fallback;
+}
+
+/**
+ * The session a day's register belongs to: the current one from its first day
+ * onward, and for an earlier date the session whose dates take that day in.
+ */
+export async function registerSessionFor(date: string) {
+  const cur = await currentSession();
+  if (!cur || date >= String(cur.start_date).slice(0, 10)) return cur;
+  return (await one<NonNullable<typeof cur>>(
+    `SELECT * FROM academic_sessions WHERE $1::date BETWEEN start_date AND end_date
+      ORDER BY sequence DESC LIMIT 1`, [date])) ?? cur;
 }
 
 /** The weekly days off, as the super admin has them set. */

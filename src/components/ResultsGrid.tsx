@@ -44,6 +44,8 @@ export default function ResultsGrid({
     // a session inside one calendar year is shown January to December, so the
     // card always reads the same way; an older April-to-March session keeps its own months
     if (y === lastY) { m = 1; lastM = 12; }
+    // and so is one that opens in the middle of the December before
+    else if (lastY === y + 1 && m === 12 && lastM === 12) { y = lastY; m = 1; }
     const claimed = new Set<string>();
     // the month a test belongs to: the one in its name if it has one ("November",
     // "Monthly May Exam"), since a test is sometimes dated a few weeks off;

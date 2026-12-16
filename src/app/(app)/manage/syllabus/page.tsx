@@ -4,6 +4,7 @@ import { currentSession, listClasses } from "@/lib/queries";
 import { itemsFor, subjectsFor, unitsFor } from "@/lib/syllabus";
 import Link from "next/link";
 import { UnitEditor, NewUnit } from "./Editors";
+import { isCalendarYear } from "@/lib/term-calendar";
 
 export const metadata = { title: "Set the syllabus · Pehchaan" };
 
@@ -79,10 +80,10 @@ export default async function ManageSyllabusPage({
           </p>
         </Card>
       ) : (
-        withItems.map((u) => <UnitEditor key={u.id} unit={u} lines={u.lines} />)
+        withItems.map((u) => <UnitEditor calendarYear={isCalendarYear(session)} key={u.id} unit={u} lines={u.lines} />)
       )}
 
-      <NewUnit sessionId={session.id} classId={classId} subjects={subjects} />
+      <NewUnit calendarYear={isCalendarYear(session)} sessionId={session.id} classId={classId} subjects={subjects} />
     </>
   );
 }

@@ -19,6 +19,28 @@ const str = (f: FormData, k: string) => {
 };
 
 /**
+ * A child coming back after the session changed has no enrolment in the new
+ * one, and the register lists enrolments: without this they are active and on
+ * no register at all. They return to the class they were last in, which can
+ * then be changed from their page.
+ */
+async function ensureEnrolledThisSession(
+  run: (sql: string, params: unknown[]) => Promise<unknown>, studentId: number,
+) {
+  const session = await currentSession();
+  if (!session) return;
+  await run(
+    `INSERT INTO enrollments (student_id, session_id, class_level_id, center_id, enrolled_on, source, status)
+     SELECT s.id, $2, e.class_level_id, s.center_id, $3::date, 'mid_session', 'active'
+       FROM students s
+       JOIN enrollments e ON e.student_id = s.id
+      WHERE s.id = $1
+        AND NOT EXISTS (SELECT 1 FROM enrollments x WHERE x.student_id = $1 AND x.session_id = $2)
+      ORDER BY e.id DESC LIMIT 1`,
+    [studentId, session.id, today()]);
+}
+
+/**
  * Writes a child's return into the reactivation log, so the "Recovered" mark
  * can say what they had been. The suspended list writes its own row, with the
  * centre and class they come back to; here both stay as they are.
@@ -218,6 +240,7 @@ export async function updateStudent(_prev: unknown, form: FormData) {
       [id]);
   }
   if (status === "active" && existing.status !== "active") {
+    await ensureEnrolledThisSession(query, id);
     await logReturn(query, id, existing.status, user.uid, null);
   }
   // a child newly suspended is dated from today, with who did it
@@ -649,6 +672,7 @@ export async function reinstateStudent(_prev: unknown, form: FormData) {
         `UPDATE enrollments SET status = 'active'
           WHERE student_id = $1 AND session_id = $2 AND status = 'left'`,
         [id, session.id]);
+    await ensureEnrolledThisSession(c.query.bind(c), id);
     await logReturn(c.query.bind(c), id, "dropped", user.uid, existing.dropout_reason);
   });
 

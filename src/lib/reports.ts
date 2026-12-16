@@ -1,4 +1,5 @@
 import "server-only";
+import { onRoll, sessionIsPast } from "./roll";
 import { query, one } from "./db";
 import { groupByOf, reportByKey, type GroupBy } from "./report-meta";
 import { titleCase } from "./format";
@@ -513,7 +514,7 @@ async function studentAttendanceSummary(p: ReportParams, period: string): Promis
        JOIN centers ce ON ce.id = e.center_id
        LEFT JOIN student_attendance a
          ON a.enrollment_id = e.id AND a.att_date BETWEEN $2 AND $3
-      WHERE e.session_id = $1 AND e.status = 'active' AND s.status = 'active' ${where}
+      WHERE e.session_id = $1 AND ${onRoll(await sessionIsPast(Number(p.sessionId)))} ${where}
       GROUP BY s.enrollment_no, student, cl.name, cl.sequence, ce.name, ce.code
       ORDER BY ce.code, cl.sequence, student`,
     params,
@@ -833,7 +834,7 @@ async function studentsByClass(p: ReportParams): Promise<ReportResult> {
        JOIN students s ON s.id = e.student_id
        JOIN class_levels cl ON cl.id = e.class_level_id
        JOIN centers ce ON ce.id = e.center_id
-      WHERE e.session_id = $1 AND e.status = 'active' AND s.status = 'active' ${where}
+      WHERE e.session_id = $1 AND ${onRoll(await sessionIsPast(Number(p.sessionId)))} ${where}
       GROUP BY ce.name, ce.code, cl.name, cl.sequence
       ORDER BY ce.code, cl.sequence`,
     params,
@@ -2329,7 +2330,11 @@ async function ptmAttendance(p: ReportParams, period: string): Promise<ReportRes
     last_met: string | null; father_name: string | null; mother_name: string | null;
   }>(
     `WITH booked AS (
-       SELECT m.meeting_date AS ptm_day, m.center_id, m.session_id, m.class_level_id
+       SELECT m.meeting_date AS ptm_day, m.center_id,
+              COALESCE((SELECT a.id FROM academic_sessions a
+                         WHERE m.meeting_date BETWEEN a.start_date AND a.end_date
+                         ORDER BY a.sequence DESC LIMIT 1), m.session_id) AS session_id,
+              m.class_level_id
          FROM ptm_meetings m
         WHERE m.meeting_date BETWEEN $1 AND $2 AND m.status <> 'cancelled'${centre}
        UNION
@@ -2344,9 +2349,8 @@ async function ptmAttendance(p: ReportParams, period: string): Promise<ReportRes
        SELECT DISTINCT b.ptm_day, e.student_id, e.center_id, e.class_level_id
          FROM booked b
          JOIN enrollments e ON e.center_id = b.center_id AND e.session_id = b.session_id
-                           AND e.status = 'active'
                            AND (b.class_level_id IS NULL OR e.class_level_id = b.class_level_id)${cls}
-         JOIN students s ON s.id = e.student_id AND s.status = 'active'
+         JOIN students s ON s.id = e.student_id AND ${onRoll(true)}
      )
      SELECT to_char(x.ptm_day, 'YYYY-MM-DD') AS ptm_day, ce.name AS center_name,
             cl.name AS class_name,
@@ -2936,8 +2940,7 @@ async function ageGenderMix(p: ReportParams): Promise<ReportResult> {
          FROM students s
          JOIN centers ce ON ce.id = s.center_id
          JOIN enrollments e ON e.student_id = s.id AND e.session_id = $1
-                           AND e.status = 'active'
-        WHERE s.status = 'active' ${where}
+        WHERE ${onRoll(await sessionIsPast(Number(p.sessionId)))} ${where}
      ), banded AS (
        SELECT center_name,
               CASE

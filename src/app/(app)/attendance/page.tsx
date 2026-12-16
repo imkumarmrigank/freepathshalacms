@@ -1,3 +1,5 @@
+import { registerSessionFor } from "@/lib/attendance";
+import { onRoll } from "@/lib/roll";
 import { requireFeature } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { centersForUser, currentSession, listClasses, resolveCenterId } from "@/lib/queries";
@@ -38,6 +40,11 @@ export default async function AttendancePage({
   const future = attDate > today();
   const isPast = attDate < today();
 
+  // an earlier date opens that year's register: the children who were in the
+  // class then, not the ones who are in it now
+  const regSession = (await registerSessionFor(attDate)) ?? session;
+  const oldYear = regSession.id !== session.id;
+
   let rows: Row[] = [];
   if (centerId && classId) {
     rows = await query<Row>(
@@ -52,10 +59,12 @@ export default async function AttendancePage({
          LEFT JOIN counselling_flags cf ON cf.student_id = s.id AND cf.status <> 'closed'
          ${SIBLING_JOIN}
         WHERE e.session_id = $1 AND e.class_level_id = $2 AND e.center_id = $3
-          AND e.status = 'active' AND s.status = 'active'
+          AND ${oldYear
+            ? `(a.enrollment_id = e.id OR (${onRoll(true)} AND e.enrolled_on <= $4::date))`
+            : onRoll(false)}
           AND ($5::text IS NULL OR e.section = $5)
         ORDER BY e.section, e.roll_no NULLS LAST, s.first_name`,
-      [session.id, classId, centerId, attDate, section],
+      [regSession.id, classId, centerId, attDate, section],
     );
   }
 
@@ -67,7 +76,7 @@ export default async function AttendancePage({
     <>
       <PageHeader
         title={t("Student attendance")}
-        subtitle={t("Session {s}", { s: session.name })
+        subtitle={t("Session {s}", { s: regSession.name })
           + (markedCount
             ? " · " + t("{n} of {total} already marked for this date",
                 { n: markedCount, total: rows.length })
@@ -131,7 +140,7 @@ export default async function AttendancePage({
         // marks — which is what made a freshly picked class look unmarked.
         <AttendanceSheet
           key={`${centerId}-${classId}-${section ?? "all"}-${attDate}`}
-          rows={rows} attDate={attDate} sessionId={session.id}
+          rows={rows} attDate={attDate} sessionId={regSession.id}
           classLevelId={classId} centerId={centerId}
           locked={future || Boolean(holiday) || readOnly}
           isPast={isPast}

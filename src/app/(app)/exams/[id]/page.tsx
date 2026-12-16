@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { requireUser, canTouchCenter, effectiveTeacherIds } from "@/lib/auth";
 import { canSeeExams } from "@/lib/menu-overrides";
+import { onRoll, sessionIsPast } from "@/lib/roll";
 import { one, query } from "@/lib/db";
 import { Alert, Badge, Card, Empty, PageHeader, StatCard } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
@@ -60,6 +61,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
      exam.term_label ?? exam.title],
   );
 
+  const past = await sessionIsPast(exam.session_id);
   const rows = await query<MarkRow>(
     `SELECT s.id AS student_id, s.enrollment_no, s.first_name, s.last_name, e.roll_no,
             m.marks_obtained, COALESCE(m.is_absent, FALSE) AS is_absent
@@ -67,7 +69,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
        JOIN students s ON s.id = e.student_id
        LEFT JOIN exam_marks m ON m.exam_id = $1 AND m.student_id = s.id
       WHERE e.session_id = $2 AND e.class_level_id = $3 AND e.center_id = $4
-        AND e.status = 'active' AND s.status = 'active'
+        AND (${onRoll(past)}${past ? " OR m.id IS NOT NULL" : ""})
       ORDER BY e.roll_no NULLS LAST, s.first_name`,
     [examId, exam.session_id, exam.class_level_id, exam.center_id],
   );
@@ -92,7 +94,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
        LEFT JOIN exam_marks w ON w.exam_id = $1 AND w.student_id = s.id
        LEFT JOIN exam_marks o ON o.exam_id = $2 AND o.student_id = s.id
       WHERE e.session_id = $3 AND e.class_level_id = $4 AND e.center_id = $5
-        AND e.status = 'active' AND s.status = 'active'
+        AND (${onRoll(past)}${past ? " OR w.id IS NOT NULL OR o.id IS NOT NULL" : ""})
       ORDER BY e.roll_no NULLS LAST, s.first_name`,
     [pair.writtenId, pair.oralId, exam.session_id, exam.class_level_id, exam.center_id],
   ) : [];
@@ -116,7 +118,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
         title={exam.title}
         subtitle={`${pair ? `${split.base} (Written + Oral)` : exam.subject} · ${EXAM_TYPE_LABEL[exam.exam_type] ?? exam.exam_type} · ${
           exam.class_name} · ${exam.center_name} · ${fmtDate(exam.exam_date)}`}
-        back={{ href: "/exams", label: "Tests and marks" }}
+        back={{ href: past ? `/exams?session=${exam.session_id}` : "/exams", label: "Tests and marks" }}
         right={
           <>
             {exam.status === "published"

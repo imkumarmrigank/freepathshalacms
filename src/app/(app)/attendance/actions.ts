@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser, canTouchCenter } from "@/lib/auth";
 import { tx } from "@/lib/db";
-import { SAME_DAY_ONLY } from "@/lib/attendance";
+import { SAME_DAY_ONLY, registerSessionFor } from "@/lib/attendance";
 import { today } from "@/lib/format";
 import { canMarkAttendance } from "@/lib/roles";
 import { isReasonFor, needsReason, reasonRequiredOn } from "@/lib/attendance-meta";
@@ -31,6 +31,9 @@ export async function saveAttendance(_prev: unknown, form: FormData) {
     return { error: "You can read the register but not mark it." };
   if (!canTouchCenter(user, centerId))
     return { error: "You can only mark attendance for your own centre." };
+
+  if ((await registerSessionFor(attDate))?.id !== sessionId)
+    return { error: "This date belongs to a different session. Refresh the page and try again." };
 
   const entries: { enrollmentId: number; status: string; reason: string | null }[] = [];
   for (const [key, value] of form.entries()) {

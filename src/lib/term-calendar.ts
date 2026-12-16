@@ -23,8 +23,31 @@ export const MONTH_LABELS: Record<number, Record<number, string>> = {
   3: { 1: "November", 2: "December", 3: "January" },
 };
 
-export function unitLabel(termNo: number, monthNo: number): string {
-  return `Term ${termNo} · Month ${monthNo} (${MONTH_LABELS[termNo]?.[monthNo] ?? ""})`;
+/** A January-to-December year: the exams are in April (T1), August (T2) and December (T3). */
+const CALENDAR_TERM_LABELS: Record<number, string> = {
+  1: "Term 1 (Jan–Mar)",
+  2: "Term 2 (May–Jul)",
+  3: "Term 3 (Sep–Nov)",
+};
+const CALENDAR_MONTH_LABELS: Record<number, Record<number, string>> = {
+  1: { 1: "January", 2: "February", 3: "March" },
+  2: { 1: "May", 2: "June", 3: "July" },
+  3: { 1: "September", 2: "October", 3: "November" },
+};
+
+type SessionDates = { start_date: string; end_date: string };
+
+/** Runs January to December, allowing for one that opens in the December before. */
+export function isCalendarYear(s: SessionDates) {
+  const startMonth = String(s.start_date).slice(5, 7);
+  return (startMonth === "12" || startMonth === "01") && String(s.end_date).slice(5, 7) === "12";
+}
+
+/** The term and month names a session's syllabus is read by. */
+export function labelsFor(calendarYear: boolean) {
+  return calendarYear
+    ? { terms: CALENDAR_TERM_LABELS, months: CALENDAR_MONTH_LABELS }
+    : { terms: TERM_LABELS, months: MONTH_LABELS };
 }
 
 export type TeachingPosition = {
@@ -36,6 +59,25 @@ export type TeachingPosition = {
 export type RevisionPosition = { phase: "revision"; termJustFinished: number; label: string };
 export type YearEndPosition  = { phase: "year_end" };
 export type CurrentPosition  = TeachingPosition | RevisionPosition | YearEndPosition;
+
+function calendarYearTerms(y: number) {
+  return {
+    terms: [
+      { term: 1, start: new Date(`${y}-01-01`), end: new Date(`${y}-03-31T23:59:59`) },
+      { term: 2, start: new Date(`${y}-05-01`), end: new Date(`${y}-07-31T23:59:59`) },
+      { term: 3, start: new Date(`${y}-09-01`), end: new Date(`${y}-11-30T23:59:59`) },
+    ],
+    revisions: [
+      { termJustFinished: 1, label: "Revision & T1 exams — April",
+        start: new Date(`${y}-04-01`), end: new Date(`${y}-04-30T23:59:59`) },
+      { termJustFinished: 2, label: "Revision & T2 exams — August",
+        start: new Date(`${y}-08-01`), end: new Date(`${y}-08-31T23:59:59`) },
+      { termJustFinished: 3, label: "Revision & T3 exams — December",
+        start: new Date(`${y}-12-01`), end: new Date(`${y}-12-31T23:59:59`) },
+    ],
+    yearEnd: { start: new Date(8.64e15), end: new Date(8.64e15) },
+  };
+}
 
 /**
  * Given the session's start year (e.g. 2025 for the 2025–26 session), return
@@ -81,10 +123,10 @@ export function termCalendar(startYear: number) {
  * `sessionStartDate` is the ISO date of the first day of the session
  * (typically "YYYY-04-01").
  */
-export function currentPosition(sessionStartDate: string): CurrentPosition {
-  const startYear = new Date(sessionStartDate).getFullYear();
-  const cal = termCalendar(startYear);
-  const now = new Date();
+export function currentPosition(session: SessionDates, now = new Date()): CurrentPosition {
+  const cal = isCalendarYear(session)
+    ? calendarYearTerms(Number(String(session.end_date).slice(0, 4)))
+    : termCalendar(new Date(session.start_date).getFullYear());
 
   for (const rev of cal.revisions) {
     if (now >= rev.start && now <= rev.end)

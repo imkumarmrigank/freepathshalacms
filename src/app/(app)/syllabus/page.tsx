@@ -7,7 +7,7 @@ import { canEditSyllabus, isGlobalRole } from "@/lib/roles";
 import { centreProgress, subjectsFor, unitsFor } from "@/lib/syllabus";
 import { fmtDate } from "@/lib/format";
 import { Alert } from "@/components/ui";
-import { TERM_LABELS, MONTH_LABELS, currentPosition } from "@/lib/term-calendar";
+import { currentPosition, isCalendarYear, labelsFor } from "@/lib/term-calendar";
 
 export const metadata = { title: "Syllabus · Pehchaan" };
 
@@ -72,7 +72,7 @@ export default async function SyllabusPage({
               : "An administrator sets this up."} />
         </Card>
       ) : (() => {
-        const pos = currentPosition(session.start_date);
+        const pos = currentPosition(session);
         const curTerm = pos.phase === "teaching" ? pos.term
           : pos.phase === "revision" ? pos.termJustFinished : 3;
         const byTerm = new Map<number, typeof units>();
@@ -94,7 +94,7 @@ export default async function SyllabusPage({
                 <div key={termNo} className="mt-4">
                   <div className="mb-1 flex flex-wrap items-center gap-3 px-1">
                     <h2 className="text-[14px] font-semibold text-[var(--fg)]">
-                      {TERM_LABELS[termNo]}
+                      {labelsFor(isCalendarYear(session)).terms[termNo]}
                     </h2>
                     {isCurrent && (
                       <span className="rounded-full bg-[var(--brand)] px-2 py-0.5 text-[11px] font-medium text-white">
@@ -121,7 +121,7 @@ export default async function SyllabusPage({
                             <Link href={href} className="block px-5 py-4 hover:bg-[#fafafd]">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-[13px] font-semibold text-[var(--brand)]">
-                                  {MONTH_LABELS[u.term_no]?.[u.month_no] ?? `Month ${u.month_no}`}
+                                  {labelsFor(isCalendarYear(session)).months[u.term_no]?.[u.month_no] ?? `Month ${u.month_no}`}
                                 </span>
                                 <span className="text-[14px] font-medium">{u.subject}</span>
                                 {u.heading && (

@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { requireUser, effectiveTeacherIds } from "@/lib/auth";
 import { canSeeExams } from "@/lib/menu-overrides";
 import { query } from "@/lib/db";
-import { centersForUser, currentSession, listClasses, resolveCenterId } from "@/lib/queries";
+import { centersForUser, currentSession, listClasses, listSessions, resolveCenterId } from "@/lib/queries";
+import { onRoll, sessionIsPast } from "@/lib/roll";
 import { Alert, Badge, Card, Empty, Meter, PageHeader } from "@/components/ui";
 import Filters from "@/components/Filters";
 import { fmtDate } from "@/lib/format";
@@ -23,13 +24,18 @@ export default async function ExamsPage({
   // switched on under Menu access rather than held by the role: reading only
   const canSetTests = isGlobalRole(user.role) && can(user.role, "exams");
   const sp = await searchParams;
-  const [centers, classes, session] = await Promise.all([
-    centersForUser(user), listClasses(), currentSession(),
+  const [centers, classes, session, sessions] = await Promise.all([
+    centersForUser(user), listClasses(), currentSession(), listSessions(),
   ]);
   if (!session) return <Alert kind="warn">No academic session is open.</Alert>;
+  // an earlier year's tests stay open: its marks are often entered after it ends
+  const view = sessions.find((x) => x.id === Number(sp.session)) ?? session;
+  const past = await sessionIsPast(view.id);
+  const previous = sessions.filter((x) => x.sequence < session.sequence)
+    .sort((a, b) => b.sequence - a.sequence)[0] ?? null;
 
   const centerId = resolveCenterId(user, sp.center);
-  const params: unknown[] = [session.id];
+  const params: unknown[] = [view.id];
   let where = "";
   if (centerId) { params.push(centerId); where += ` AND e.center_id = $${params.length}`; }
   if (sp.class) { params.push(Number(sp.class)); where += ` AND e.class_level_id = $${params.length}`; }
@@ -60,7 +66,7 @@ export default async function ExamsPage({
   const win = pageWindow(pg, groupKeys.length, totalGroups);
 
   const rowParams = [
-    session.id,
+    view.id,
     groupKeys.map((g) => g.exam_type),
     groupKeys.map((g) => g.grp),
     groupKeys.map((g) => g.class_level_id),
@@ -76,9 +82,10 @@ export default async function ExamsPage({
             cl.name AS class_name, ce.name AS center_name, e.status, u.name AS teacher,
             (SELECT count(*) FROM exam_marks m
               WHERE m.exam_id = e.id AND (m.marks_obtained IS NOT NULL OR m.is_absent)) AS entered,
-            (SELECT count(*) FROM enrollments en
+            (SELECT count(*) FROM enrollments en JOIN students st ON st.id = en.student_id
               WHERE en.session_id = e.session_id AND en.class_level_id = e.class_level_id
-                AND en.center_id = e.center_id AND en.status = 'active') AS roster,
+                AND en.center_id = e.center_id
+                AND ${past ? onRoll(true, "en", "st") : "en.status = 'active'"}) AS roster,
             (SELECT round(avg(m.marks_obtained), 1) FROM exam_marks m
               WHERE m.exam_id = e.id AND m.marks_obtained IS NOT NULL) AS average
        FROM exams e
@@ -120,12 +127,31 @@ export default async function ExamsPage({
     <>
       <PageHeader title="Tests and marks"
         subtitle={`${totalGroups} test${totalGroups === 1 ? "" : "s"} · monthly, quarterly, ` +
-          `half yearly and yearly results · session ${session.name}`} />
+          `half yearly and yearly results · session ${view.name}`} />
+
+      {past ? (
+        <div className="mb-4">
+          <Alert kind="info">
+            These are the tests of {view.name}, with the students who were in each class that year.{" "}
+            <Link href="/exams" className="font-medium underline">Back to {session.name}</Link>
+          </Alert>
+        </div>
+      ) : previous && (
+        <div className="mb-4">
+          <Alert kind="info">
+            Entering or checking marks from last session?{" "}
+            <Link href={`/exams?session=${previous.id}`} className="font-medium underline">
+              Open {previous.name} tests
+            </Link>
+          </Alert>
+        </div>
+      )}
 
       <Filters
         centers={isGlobalRole(user.role) ? centers : []}
         classes={classes}
-        current={sp}
+        sessions={sessions}
+        current={{ ...sp, session: String(view.id) }}
         extra={[{ name: "type", label: "All types",
           options: EXAM_TYPES.map((t) => ({ value: t.value, label: t.label })) }]}
       />
@@ -203,13 +229,13 @@ export default async function ExamsPage({
         </div>
 
         <div className="flex flex-col gap-5">
-          {canSetTests && (
+          {canSetTests && !past && (
             <MonthlyExamForm centerCount={centers.length} />
           )}
-          {canSetTests && (
+          {canSetTests && !past && (
             <PromotionalExamForm centerCount={centers.length} />
           )}
-          {canSetTests && (
+          {canSetTests && !past && (
             <NewExamForm classes={myClasses} centers={centers}
               isAdmin isTeacher={false} />
           )}

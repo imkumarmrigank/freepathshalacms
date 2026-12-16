@@ -1,4 +1,5 @@
 import "server-only";
+import { onRoll } from "./roll";
 import { SIBLING_COLS, SIBLING_STUB, SIBLING_JOIN, fillSiblings } from "./siblings";
 import { one, query } from "./db";
 
@@ -218,7 +219,11 @@ export function ptmInteractionsOn(day: string, centerId: number | null, mentorId
  */
 const EXPECTED_ON_DAY = (centerId: number | null) => `
   WITH booked AS (
-    SELECT m.center_id, m.session_id, m.class_level_id
+    SELECT m.center_id,
+           COALESCE((SELECT a.id FROM academic_sessions a
+                      WHERE m.meeting_date BETWEEN a.start_date AND a.end_date
+                      ORDER BY a.sequence DESC LIMIT 1), m.session_id) AS session_id,
+           m.class_level_id
       FROM ptm_meetings m
      WHERE m.meeting_date = $1 AND m.status <> 'cancelled'
        ${centerId ? "AND m.center_id = $2" : ""}
@@ -235,9 +240,8 @@ const EXPECTED_ON_DAY = (centerId: number | null) => `
     SELECT DISTINCT e.student_id, e.center_id, e.class_level_id
       FROM booked b
       JOIN enrollments e ON e.center_id = b.center_id AND e.session_id = b.session_id
-                        AND e.status = 'active'
                         AND (b.class_level_id IS NULL OR e.class_level_id = b.class_level_id)
-      JOIN students s ON s.id = e.student_id AND s.status = 'active'
+      JOIN students s ON s.id = e.student_id AND ${onRoll(true)}
   )`;
 
 /** Expected, seen and missed on a day — the three numbers above the two lists. */
@@ -326,8 +330,11 @@ export function ptmMissedDays(from: string, to: string, centerId: number | null)
             ce.name AS center_name, cl.name AS class_name, m.mode, m.status,
             to_char(m.start_time, 'HH12:MI AM') AS start_time,
             (SELECT count(*) FROM enrollments e JOIN students s ON s.id = e.student_id
-              WHERE e.center_id = m.center_id AND e.session_id = m.session_id
-                AND e.status = 'active' AND s.status = 'active'
+              WHERE e.center_id = m.center_id
+                AND e.session_id = COALESCE((SELECT a.id FROM academic_sessions a
+                      WHERE m.meeting_date BETWEEN a.start_date AND a.end_date
+                      ORDER BY a.sequence DESC LIMIT 1), m.session_id)
+                AND ${onRoll(true)}
                 AND (m.class_level_id IS NULL OR e.class_level_id = m.class_level_id))::int AS roll,
             (CURRENT_DATE - m.meeting_date) AS days_ago
        FROM ptm_meetings m
@@ -391,8 +398,11 @@ export function ptmScheduled(day: string, centerId: number | null) {
               WHERE i.center_id = m.center_id AND i.interaction_date = m.meeting_date
                 AND (m.class_level_id IS NULL OR i.class_level_id = m.class_level_id))::int AS held,
             (SELECT count(*) FROM enrollments e JOIN students s ON s.id = e.student_id
-              WHERE e.center_id = m.center_id AND e.session_id = m.session_id
-                AND e.status = 'active' AND s.status = 'active'
+              WHERE e.center_id = m.center_id
+                AND e.session_id = COALESCE((SELECT a.id FROM academic_sessions a
+                      WHERE m.meeting_date BETWEEN a.start_date AND a.end_date
+                      ORDER BY a.sequence DESC LIMIT 1), m.session_id)
+                AND ${onRoll(true)}
                 AND (m.class_level_id IS NULL OR e.class_level_id = m.class_level_id))::int AS roll
        FROM ptm_meetings m
        JOIN centers ce ON ce.id = m.center_id
