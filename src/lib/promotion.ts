@@ -63,16 +63,19 @@ export async function resultsForSession(
 }
 
 /**
- * What to do with one child, given their result and whatever the centre set by
- * hand. An explicit retain or hold always wins — a manager who has looked at
- * the child knows something the marks do not.
+ * What to do with one child at the year end. Only a person moves a child up:
+ * a child a teacher or the office has marked "promote" goes up, and a child
+ * nobody has marked stays in the same class — whether they passed, fell short
+ * or have no marks entered at all. Retain and hold stand as set.
+ *
+ * `marked` is whether anybody has recorded a decision (promotion_marked_at):
+ * the column itself defaults to 'promote', so the value alone says nothing.
  */
 export function decideFor(
   decision: string,
-  verdict: ResultVerdict | undefined,
-): { move: "promote" | "retain" | "hold"; basis: "result" | "manual" | "no_result" } {
+  marked: boolean,
+): { move: "promote" | "retain" | "hold"; basis: "manual" | "unmarked" } {
   if (decision === "hold") return { move: "hold", basis: "manual" };
   if (decision === "retain") return { move: "retain", basis: "manual" };
-  if (!verdict || verdict.papers === 0) return { move: "promote", basis: "no_result" };
-  return { move: verdict.passed ? "promote" : "retain", basis: "result" };
+  return marked ? { move: "promote", basis: "manual" } : { move: "retain", basis: "unmarked" };
 }

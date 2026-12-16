@@ -3,7 +3,7 @@ import { forgetCurrentSession } from "@/lib/queries";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { tx } from "@/lib/db";
-import { decideFor, resultsForSession } from "@/lib/promotion";
+import { decideFor } from "@/lib/promotion";
 import { humanError } from "@/lib/human-error";
 
 export type PromotionResult = {
@@ -13,18 +13,16 @@ export type PromotionResult = {
   retained?: number;
   graduated?: number;
   skipped?: number;
-  /** how many of those the marks decided, rather than a hand-set decision */
-  onResult?: number;
+  /** how many stayed in the same class because nobody had marked them */
+  unmarked?: number;
 };
 
 /**
  * Rolls every active enrolment of `from_session` forward into `to_session`.
  *
- * The result decides: a child whose total reached the total of the pass marks
- * moves up, and a child who fell short repeats the class. A decision set by hand
- * on the student's page overrides that — retain and hold both stand, because a
- * manager who has looked at the child knows something the marks do not. A child
- * with no marks at all moves up; there is nothing to hold them back on.
+ * Only a person moves a child up: a child marked Promote goes up, and a child
+ * nobody has marked stays in the same class, whatever their marks (or lack of
+ * them). Retain and hold stand as set.
  *
  *  · promote  -> the class the teacher chose, else the next class by sequence
  *  · retain   -> same class again
@@ -62,10 +60,10 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
       const { rows: enrollments } = await c.query<{
         id: number; student_id: number; class_level_id: number; center_id: number;
         section: string | null; promotion_decision: string; class_sequence: number;
-        promote_to_class_id: number | null;
+        promote_to_class_id: number | null; promotion_marked_at: string | null;
       }>(
         `SELECT e.id, e.student_id, e.class_level_id, e.center_id, e.section,
-                e.promotion_decision, e.promote_to_class_id, cl.sequence AS class_sequence
+                e.promotion_decision, e.promotion_marked_at, e.promote_to_class_id, cl.sequence AS class_sequence
            FROM enrollments e
            JOIN class_levels cl ON cl.id = e.class_level_id
            JOIN students s ON s.id = e.student_id
@@ -79,8 +77,6 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
         "SELECT id, sequence FROM class_levels WHERE is_active ORDER BY sequence",
       );
 
-      const verdicts = await resultsForSession(c, fromId, centerId);
-
       const { rows: runRow } = await c.query<{ id: number }>(
         `INSERT INTO promotion_runs
            (from_session_id, to_session_id, session_id, kind, center_id, run_by)
@@ -89,11 +85,14 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
       );
       const runId = runRow[0].id;
 
-      let promoted = 0, retained = 0, graduated = 0, skipped = 0, onResult = 0, alreadyMoved = 0;
+      let promoted = 0, retained = 0, graduated = 0, skipped = 0, unmarked = 0, alreadyMoved = 0;
 
       for (const e of enrollments) {
-        const { move, basis } = decideFor(e.promotion_decision, verdicts.get(e.student_id));
-        if (basis === "result") onResult++;
+        const decided = decideFor(e.promotion_decision, Boolean(e.promotion_marked_at));
+        const move = decided.move;
+        // promotion_moves only knows result / manual / no_result, so the reason carries the detail
+        const basis = "manual";
+        const reason = decided.basis === "unmarked" ? "Not marked by a teacher: stays in the same class" : null;
         if (move === "hold") { skipped++; continue; }
 
         // the class the teacher chose, if they chose one and it is above this one;
@@ -140,10 +139,11 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
         await c.query("UPDATE enrollments SET status = 'completed' WHERE id = $1", [e.id]);
         await c.query(
           `INSERT INTO promotion_moves (run_id, student_id, enrollment_id, session_id,
-              from_class_level_id, to_class_level_id, decision, basis, moved_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+              from_class_level_id, to_class_level_id, decision, basis, moved_by, reason)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
           [runId, e.student_id, e.id, fromId, e.class_level_id, nextClass.id,
-           move === "retain" ? "retained" : "promoted", basis, user.uid]);
+           move === "retain" ? "retained" : "promoted", basis, user.uid, reason]);
+        if (decided.basis === "unmarked") unmarked++;
         if (move === "retain") retained++; else promoted++;
       }
 
@@ -159,7 +159,7 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
         await c.query("UPDATE academic_sessions SET is_locked = TRUE WHERE id = $1", [fromId]);
       }
 
-      return { promoted: promoted + alreadyMoved, retained, graduated, skipped, onResult, from: from.name, to: to.name };
+      return { promoted: promoted + alreadyMoved, retained, graduated, skipped, unmarked, from: from.name, to: to.name };
     });
 
     await forgetCurrentSession();
@@ -169,7 +169,7 @@ export async function runPromotion(_prev: unknown, form: FormData): Promise<Prom
     return {
       ok: `${result.from} → ${result.to}: ${result.promoted} promoted, ${result.retained} retained, ` +
           `${result.graduated} graduated, ${result.skipped} skipped ` +
-          `(${result.onResult} decided by result).`,
+          `(${result.unmarked} stayed in the same class because nobody had marked them).`,
       ...result,
     };
   } catch (err) {

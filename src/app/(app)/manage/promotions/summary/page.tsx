@@ -91,8 +91,8 @@ export default async function PromotionSummaryPage({
       <p className="mb-4 rounded-[9px] border border-[var(--border)] bg-[#fafaff] px-3.5 py-2.5 text-[13px] text-[var(--muted)]">
         {recorded
           ? "Children actually moved, by the year-end run or one at a time from a student's page."
-          : "A preview only: nobody is moved by looking at this. A child moves up if their total reaches the total of the pass marks, "
-            + "repeats if it falls short, and moves up if there are no marks. Retain or hold set on a student's page overrides the marks."}
+          : "A preview only: nobody is moved by looking at this. A child moves up only if a teacher or the office has marked them Promote. "
+            + "A child nobody has marked stays in the same class, with or without marks. A child on hold is left out."}
       </p>
 
       <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -120,7 +120,7 @@ export default async function PromotionSummaryPage({
               <thead>
                 <tr>
                   <th>Centre</th><th>Students</th><th>{words.promote}</th><th>{words.retain}</th>
-                  <th>{words.graduate}</th>{!recorded && <th>On hold</th>}<th>Of which no marks</th><th>{words.promote} %</th>
+                  <th>{words.graduate}</th>{!recorded && <th>On hold</th>}<th>{recorded ? "Of which no marks" : "Of which not marked"}</th><th>{words.promote} %</th>
                 </tr>
               </thead>
               <tbody>

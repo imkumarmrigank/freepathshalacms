@@ -26,7 +26,7 @@ export async function GET(req: Request) {
   const rows = await promotionRows(f);
 
   const lines: unknown[][] = p.what === "centres"
-    ? [["Centre", "Students", words.promote, words.retain, words.graduate, "On hold", "Of which no marks"],
+    ? [["Centre", "Students", words.promote, words.retain, words.graduate, "On hold", "Of which not marked / no marks"],
        ...byCentre(rows).map((c) => [c.center, c.total, c.promote, c.retain, c.graduate, c.hold, c.noMarks])]
     : [["Centre", "Enrolment No", "Student", "Class", "Section", "Next class", "Outcome", "Decided by",
         "Marks", "Needed to pass", "Date moved", "Moved by", "Reason"],

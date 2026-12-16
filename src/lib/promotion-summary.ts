@@ -35,12 +35,12 @@ async function previewRows(sessionId: number): Promise<SummaryRow[]> {
     query<{
       student_id: number; student: string; enrollment_no: string; center_id: number; center: string;
       class_id: number; class_name: string; sequence: number; section: string | null; decision: string;
-      remark: string | null; remark_by: string | null; target_id: number | null;
+      remark: string | null; remark_by: string | null; target_id: number | null; marked_at: string | null;
     }>(
       `SELECT s.id AS student_id, trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS student,
               s.enrollment_no, e.center_id, c.name AS center,
               e.class_level_id AS class_id, cl.name AS class_name, cl.sequence, e.section,
-              e.promotion_decision AS decision, e.promote_to_class_id AS target_id, e.promotion_remarks AS remark,
+              e.promotion_decision AS decision, e.promote_to_class_id AS target_id, e.promotion_marked_at AS marked_at, e.promotion_remarks AS remark,
               (SELECT u.name FROM users u WHERE u.id = e.promotion_marked_by) AS remark_by
          FROM enrollments e
          JOIN students s ON s.id = e.student_id
@@ -56,7 +56,7 @@ async function previewRows(sessionId: number): Promise<SummaryRow[]> {
 
   return children.map((k) => {
     const v = verdicts.get(k.student_id);
-    const { move, basis } = decideFor(k.decision, v);
+    const { move, basis } = decideFor(k.decision, Boolean(k.marked_at));
     const next = move === "retain" ? { name: k.class_name }
       : move === "promote"
         ? (k.target_id ? classes.find((cl) => Number(cl.id) === Number(k.target_id) && cl.sequence > k.sequence) : undefined)
@@ -138,7 +138,7 @@ export function byCentre(rows: SummaryRow[]): CentreCount[] {
       map.set(r.centerId, c);
     }
     c.total++; c[r.outcome]++;
-    if (r.basis === "no_result") c.noMarks++;
+    if (r.basis === "no_result" || r.basis === "unmarked") c.noMarks++;
   }
   return [...map.values()];
 }
