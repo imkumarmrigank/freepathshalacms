@@ -206,7 +206,7 @@ export function mentorDays(
 }
 
 /** The people who appear in a day book, for its picker. */
-export function dayBookPeople(role: "auditor" | "mentor" | "sports_teacher") {
+export function dayBookPeople(role: "auditor" | "mentor" | "sports_teacher" | "computer_teacher") {
   return query<{ id: number; name: string; is_active: boolean }>(
     `SELECT id, name, is_active FROM users WHERE role = $1 AND NOT is_test
       ORDER BY is_active DESC, name`, [role]);

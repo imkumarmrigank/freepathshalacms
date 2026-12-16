@@ -5,6 +5,10 @@ import { titleCase } from "./format";
 import type { SessionUser } from "./auth";
 import { can, canEditStudents, isGlobalRole, ROLE_LABEL, type Role } from "./roles";
 import { auditorDays, mentorDays, sportsDays, teacherDays } from "./day-book";
+import {
+  computerAttendance, computerDaily, computerMarks, computerPlayers, computerTalent,
+  computerTeacherDays, computerVisits,
+} from "./reports-computer";
 import { FAMILY_PHONE, PARENT_NAME, PHONE } from "./ptm-dashboard";
 import { outOfFive } from "./audit-meta";
 
@@ -153,6 +157,13 @@ export async function runReport(
     case "sports-attendance":            return sportsAttendance(scoped, period);
     case "sports-marks":                 return sportsMarks(scoped, period);
     case "sports-talent":                return sportsTalent(scoped);
+    case "computer-daily":               return computerDaily(scoped, period);
+    case "computer-visits":              return computerVisits(scoped, period);
+    case "computer-teacher-days":        return computerTeacherDays(scoped, period);
+    case "computer-players":             return computerPlayers(scoped);
+    case "computer-attendance":          return computerAttendance(scoped, period);
+    case "computer-marks":               return computerMarks(scoped, period);
+    case "computer-talent":              return computerTalent(scoped);
     case "syllabus-progress":            return syllabusProgress(scoped);
     case "supply-requests":              return supplyRequestsReport(scoped, period);
     default: throw new Error("Unknown report.");

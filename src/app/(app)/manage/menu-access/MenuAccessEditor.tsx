@@ -12,7 +12,7 @@ const ALL_ITEMS: FlatItem[] = flatMenuItems();
 
 const MANAGEABLE_ROLES: Role[] = [
   "admin", "mentor", "center_manager", "teacher", "backup_teacher",
-  "auditor", "sports_teacher", "misc_teacher", "store_manager", "rider",
+  "auditor", "sports_teacher", "computer_teacher", "misc_teacher", "store_manager", "rider",
 ];
 
 const init = { error: null as string | null, ok: false };

@@ -5,7 +5,7 @@
  * question bank and the settings are already keyed by role, so adding mentors
  * is a matter of writing their questions, not of changing any code.
  */
-export const TESTED_ROLES = ["teacher", "mentor", "sports_teacher", "center_manager"] as const;
+export const TESTED_ROLES = ["teacher", "mentor", "sports_teacher", "computer_teacher", "center_manager"] as const;
 export type TestedRole = (typeof TESTED_ROLES)[number];
 
 export const TEST_STATUS_LABEL: Record<string, string> = {

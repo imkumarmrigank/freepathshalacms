@@ -517,6 +517,69 @@ export const REPORTS: ReportMeta[] = [
     filters: ["center"],
     roles: ["super_admin", "admin"],
   },
+  {
+    key: "computer-daily",
+    label: "Computer day book",
+    group: "Computer",
+    description:
+      "What each computer teacher did on each working day: centres visited, children seen, registers marked, tests set and marked, and remarks written on children.",
+    filters: ["dates", "center"],
+    roles: ["super_admin", "admin"],
+  },
+  {
+    key: "computer-visits",
+    label: "Computer teacher visits",
+    group: "Computer",
+    description:
+      "Every centre the computer teacher checked in at: arrival and departure, time spent, and the report they submitted.",
+    filters: ["dates", "center"],
+    roles: ["super_admin", "admin"],
+  },
+  {
+    key: "computer-teacher-days",
+    label: "Computer teacher — day by day",
+    group: "Computer",
+    description:
+      "One line per computer teacher per day: how many centres, which ones, first arrival, last departure, hours at centres, and any visit still without a report.",
+    filters: ["dates"],
+    roles: ["super_admin", "admin"],
+  },
+  {
+    key: "computer-players",
+    label: "Children in computer classes",
+    group: "Computer",
+    description:
+      "Every child on a course list: centre, course, class, when they joined, how often they turn up, and any talent the computer teacher has marked.",
+    filters: ["center"],
+    roles: ["super_admin", "admin"],
+  },
+  {
+    key: "computer-attendance",
+    label: "Computer attendance",
+    group: "Computer",
+    description:
+      "For each child and course, how many sessions in the period they were present and absent, and their turnout.",
+    filters: ["dates", "center"],
+    roles: ["super_admin", "admin"],
+  },
+  {
+    key: "computer-marks",
+    label: "Computer tests and marks",
+    group: "Computer",
+    description:
+      "Every computer test in the period with each child's marks, percentage and the teacher's remark.",
+    filters: ["dates", "center"],
+    roles: ["super_admin", "admin"],
+  },
+  {
+    key: "computer-talent",
+    label: "Computer talent",
+    group: "Computer",
+    description:
+      "The children marked as specially gifted at computers: what their talent is, how far it could go, their turnout and their best test result.",
+    filters: ["center"],
+    roles: ["super_admin", "admin"],
+  },
 ];
 
 export const REPORT_GROUPS = [...new Set(REPORTS.map((r) => r.group))];

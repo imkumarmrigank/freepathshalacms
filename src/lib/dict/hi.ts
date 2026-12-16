@@ -122,6 +122,13 @@ const hi: Record<string, string> = {
   "Mentor": "मेंटर",
   "Teacher": "शिक्षक",
   "Sports Teacher": "खेल शिक्षक",
+  "Computer Teacher": "कंप्यूटर शिक्षक",
+  "Computer": "कंप्यूटर",
+  "Computer class": "कंप्यूटर क्लास",
+  "Computer reports": "कंप्यूटर रिपोर्ट",
+  "Computer day book": "कंप्यूटर डे बुक",
+  "Computer dashboard": "कंप्यूटर डैशबोर्ड",
+  "Computer by centre": "केंद्र अनुसार कंप्यूटर",
   "Super Admin": "सुपर एडमिन",
   "Admin": "एडमिन",
 

@@ -121,6 +121,12 @@ export async function transferStudent(_prev: unknown, form: FormData): Promise<R
           AND sport_id IN (SELECT id FROM sports WHERE center_id = $2)`,
       [student.id, from, on])).rowCount ?? 0;
 
+    const courses = (await c.query(
+      `UPDATE computer_students SET left_on = $3
+        WHERE student_id = $1 AND left_on IS NULL
+          AND course_id IN (SELECT id FROM computer_courses WHERE center_id = $2)`,
+      [student.id, from, on])).rowCount ?? 0;
+
     await c.query(
       `INSERT INTO student_transfers
          (student_id, session_id, from_center_id, to_center_id, from_class_id, to_class_id,
@@ -130,7 +136,7 @@ export async function transferStudent(_prev: unknown, form: FormData): Promise<R
       [student.id, session.id, from, toCenterId, student.class_level_id, toClass, on,
        str(form, "reason"), moveHistory, attendance, referrals, sports, actor.uid]);
 
-    return { attendance, referrals, sports };
+    return { attendance, referrals, sports, courses };
   });
 
   revalidatePath("/manage/transfers");
@@ -145,6 +151,7 @@ export async function transferStudent(_prev: unknown, form: FormData): Promise<R
   return {
     ok: `${student.name} (${student.enrollment_no}) is now at ${to.name}.`
       + (bits.length ? ` Moved with them: ${bits.join(", ")}.` : "")
-      + (moved.sports ? ` Left ${moved.sports} sport${moved.sports === 1 ? "" : "s"} at the old centre.` : ""),
+      + (moved.sports ? ` Left ${moved.sports} sport${moved.sports === 1 ? "" : "s"} at the old centre.` : "")
+      + (moved.courses ? ` Left ${moved.courses} computer course${moved.courses === 1 ? "" : "s"} at the old centre.` : ""),
   };
 }

@@ -55,7 +55,7 @@ export default function StaffForm({
                   : role === "mentor"
                     ? "A mentor works across every centre, on parent meetings, follow-ups and progress reports."
                     : role === "misc_teacher"
-                      ? "A misc teacher (computer, music, drawing, etc.) visits any centre — no fixed centre needed."
+                      ? "A misc teacher (music, drawing, dance, etc.) visits any centre — no fixed centre needed."
                       : "This role works across every centre."}
               </p>
             ) : (
@@ -80,10 +80,10 @@ export default function StaffForm({
 
         {role === "misc_teacher" && (
           <Field label="Subject / specialisation *"
-            hint="e.g. Computer, Music, Drawing, Dance, Art…">
+            hint="e.g. Music, Drawing, Dance, Art…">
             <input className="input" name="subject" required
               defaultValue={staff?.subject ?? ""}
-              placeholder="Computer" />
+              placeholder="Music" />
           </Field>
         )}
         <Field label="Designation"><input className="input" name="designation" defaultValue={staff?.designation ?? ""} /></Field>

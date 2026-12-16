@@ -24,6 +24,7 @@ export type CentreCard = {
   flags: number;
   audit_visits: number;
   sports_visits: number;
+  computer_visits: number;
   notes_written: number;
   people: number;
 };
@@ -53,8 +54,9 @@ export function centreCards(on: string) {
             COALESCE(f.n, 0)  AS flags,
             COALESCE(av.n, 0) AS audit_visits,
             COALESCE(sv.n, 0) AS sports_visits,
+            COALESCE(cv.n, 0) AS computer_visits,
             COALESCE(nt.n, 0) AS notes_written,
-            COALESCE(sa.staff_in, 0) + COALESCE(sv.n, 0)
+            COALESCE(sa.staff_in, 0) + COALESCE(sv.n, 0) + COALESCE(cv.n, 0)
               + COALESCE(av.n, 0) + COALESCE(p.people, 0)          AS people
        FROM centers c
        LEFT JOIN (
@@ -101,6 +103,12 @@ export function centreCards(on: string) {
            JOIN users u ON u.id = v.user_id AND NOT u.is_test
           WHERE v.visit_date = $1
           GROUP BY v.center_id) sv ON sv.center_id = c.id
+       LEFT JOIN (
+         SELECT v.center_id, count(*)::int AS n
+           FROM computer_visits v
+           JOIN users u ON u.id = v.user_id AND NOT u.is_test
+          WHERE v.visit_date = $1
+          GROUP BY v.center_id) cv ON cv.center_id = c.id
        LEFT JOIN (
          SELECT n.center_id, count(*)::int AS n
            FROM (SELECT center_id, user_id FROM teacher_day_notes WHERE on_date = $1
@@ -200,7 +208,7 @@ type Row = { user_id: number; name: string; role: string };
 /** Everyone who worked at one centre on one day, and what each of them did. */
 export async function centreDay(centerId: number, on: string) {
   const [centre, punches, byClass, reasons, tNotes, ptms, flags, visits, sports, sNotes,
-         bands, weakChecks, asks, meetings, flagged] =
+         bands, weakChecks, asks, meetings, flagged, computer] =
     await Promise.all([
       query<{ id: number; code: string; name: string }>(
         "SELECT id, code, name FROM centers WHERE id = $1", [centerId]),
@@ -374,6 +382,16 @@ export async function centreDay(centerId: number, on: string) {
            LEFT JOIN class_levels cl ON cl.id = cf.class_level_id
           WHERE cf.center_id = $1 AND cf.raised_on = $2
           ORDER BY st.first_name`, [centerId, on]),
+      query<Row & {
+        courses: string[] | null; children: number | null; activities: string | null;
+        highlights: string | null; issues: string | null; filed: boolean;
+      }>(
+        `SELECT u.id AS user_id, u.name, u.role, v.courses_covered AS courses,
+                v.children_count AS children, v.activities, v.highlights, v.issues,
+                (v.report_submitted_at IS NOT NULL) AS filed
+           FROM computer_visits v
+           JOIN users u ON u.id = v.user_id AND NOT u.is_test
+          WHERE v.center_id = $1 AND v.visit_date = $2`, [centerId, on]),
     ]);
 
   /* Everybody who appears anywhere in the day, folded into one entry each. */
@@ -450,6 +468,16 @@ export async function centreDay(centerId: number, on: string) {
       ["Activities", r.activities], ["Highlights", r.highlights], ["Issues", r.issues],
     ] as [string, string | null][]) if (text) p.wrote.push({ label, text });
   }
+  for (const r of computer) {
+    const p = at(r);
+    p.did.push(
+      `Computer class${r.courses?.length ? ` — ${r.courses.join(", ")}` : ""}`
+      + `${r.children == null ? "" : ` · ${r.children} children`}`
+      + `${r.filed ? "" : " · report not filed"}`);
+    for (const [label, text] of [
+      ["Activities", r.activities], ["Highlights", r.highlights], ["Issues", r.issues],
+    ] as [string, string | null][]) if (text) p.wrote.push({ label, text });
+  }
   const NOTE_LABEL: Record<string, string> = {
     summary: "The day, in short", where_worked: "Where they worked",
     plan_next: "Next", support_needed: "Needs",
@@ -465,12 +493,15 @@ export async function centreDay(centerId: number, on: string) {
     const p = at(r);
     for (const [key, label] of Object.entries(NOTE_LABEL)) {
       const v = r[key];
-      if (v != null && String(v).trim() !== "") p.wrote.push({ label, text: String(v) });
+      if (v != null && String(v).trim() !== "") p.wrote.push({
+        label: key === "sports_covered" && r.role === "computer_teacher" ? "Courses" : label,
+        text: String(v),
+      });
     }
   }
 
   const order = ["center_manager", "teacher", "backup_teacher", "mentor",
-                 "auditor", "sports_teacher", "rider"];
+                 "auditor", "sports_teacher", "computer_teacher", "rider"];
   const list = [...people.values()].sort((a, b) => {
     const d = order.indexOf(a.role) - order.indexOf(b.role);
     return d !== 0 ? d : a.name.localeCompare(b.name);

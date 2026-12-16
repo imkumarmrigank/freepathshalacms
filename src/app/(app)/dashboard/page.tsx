@@ -31,6 +31,7 @@ export default async function Dashboard({
   const { denied } = await searchParams;
   // Nothing on this page is a sports teacher's — their day starts at the games.
   if (user.role === "sports_teacher") redirect(denied ? "/sports?denied=1" : "/sports");
+  if (user.role === "computer_teacher") redirect(denied ? "/computer?denied=1" : "/computer");
   // A rider's one screen is their check-in.
   if (user.role === "rider") redirect("/my-attendance");
   const session = await currentSession();

@@ -78,6 +78,22 @@ export const NOTE_FIELDS: Record<string, NoteField[]> = {
       hint: "a fall, a knock — however small" },
     ...COMMON_BOTTOM,
   ],
+  // the same columns as the sports teacher's day, asked about a computer class
+  computer_teacher: [
+    ...COMMON_TOP,
+    { name: "sports_covered", label: "Courses and groups covered",
+      hint: "typing, MS Paint, Class 5" },
+    { name: "activities", label: "What was taught or practised", rows: 2 },
+    { name: "children_count", label: "Children who took part", numeric: true },
+    { name: "equipment_used", label: "Computers and equipment used" },
+    { name: "equipment_need", label: "Equipment missing or broken", rows: 2,
+      hint: "what to send or repair, and at which centre" },
+    { name: "talent_spotted", label: "A child worth following", rows: 2,
+      hint: "name them, and say what you saw" },
+    { name: "injuries", label: "Anything that happened", rows: 2,
+      hint: "a power cut, a fault, an incident — however small" },
+    ...COMMON_BOTTOM,
+  ],
 };
 
 /** Which roles keep a day book of this kind. */

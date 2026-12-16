@@ -115,13 +115,22 @@ const TREE: TreeNode[] = [
     ],
   },
 
+  {
+    label: "Computer", feature: "computer", children: [
+      { href: "/computer/reports", label: "Computer reports", roles: ["super_admin", "admin"] },
+      { href: "/computer/daily", label: "Computer day book", roles: ["super_admin", "admin"] },
+      { href: "/computer/dashboard", label: "Computer dashboard", roles: ["super_admin", "admin"] },
+      { href: "/computer", label: "Computer by centre", feature: "computer" },
+    ],
+  },
+
   { href: "/calendar", label: "Calendar", feature: "calendar" },
   {
     label: "Supplies", children: [
       { href: "/supplies", label: "Stock overview", feature: "supplies" },
       { href: "/supplies/requests", label: "Supply requests",
         roles: ["super_admin", "admin", "center_manager", "teacher", "backup_teacher",
-                "sports_teacher", "misc_teacher", "store_manager"] },
+                "sports_teacher", "computer_teacher", "misc_teacher", "store_manager"] },
       { href: "/supplies/distribute", label: "Distribute to students",
         roles: ["super_admin", "admin"] },
     ],
@@ -168,7 +177,7 @@ const TREE: TreeNode[] = [
         roles: ["super_admin", "admin"] },
       { href: "/my-test", label: "My test",
         roles: ["teacher", "backup_teacher", "mentor", "sports_teacher",
-                "misc_teacher", "center_manager"] },
+                "computer_teacher", "misc_teacher", "center_manager"] },
       { href: "/manage/tests", label: "Question bank", roles: ["super_admin", "admin"] },
       { href: "/manage/tests/results", label: "Test results", roles: ["super_admin", "admin"] },
     ],

@@ -8,6 +8,7 @@ import { isTeaching } from "@/lib/roles";
 import {
   auditorDays, mentorDays, sportsDays, staffNoteOn, teacherDayDetail, teacherDays,
 } from "@/lib/day-book";
+import { computerDays } from "@/lib/day-book-computer";
 import { NOTE_FIELDS } from "@/lib/day-note-meta";
 import StaffNoteView from "@/components/StaffNoteView";
 import DayNoteForm from "./DayNoteForm";
@@ -229,6 +230,7 @@ async function OtherRolesDay({ user, day, now }: {
     staffNoteOn(day, user.uid),
     user.role === "mentor" ? mentorDays(day, day, null, user.uid)
       : user.role === "auditor" ? auditorDays(day, day, null, user.uid)
+      : user.role === "computer_teacher" ? computerDays(day, day, null, user.uid)
       : sportsDays(day, day, null, user.uid),
   ]);
   const row = mine[0] as Record<string, number | string | null> | undefined;

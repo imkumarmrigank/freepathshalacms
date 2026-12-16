@@ -7,6 +7,7 @@ export type Role =
   | "backup_teacher"
   | "auditor"
   | "sports_teacher"
+  | "computer_teacher"
   | "misc_teacher"
   | "store_manager"
   | "rider";
@@ -20,6 +21,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   backup_teacher: "Backup Teacher",
   auditor: "Auditor",
   sports_teacher: "Sports Teacher",
+  computer_teacher: "Computer Teacher",
   misc_teacher: "Misc Teacher",
   store_manager: "Store Manager",
   rider: "Rider",
@@ -34,7 +36,8 @@ export const ROLE_BLURB: Record<Role, string> = {
   backup_teacher: "Stands in for an absent teacher at whichever centre is assigned.",
   auditor: "Visits centres, rates them, and leaves suggestions to act on.",
   sports_teacher: "Goes to any centre: runs its games, the sports register, tests and talent.",
-  misc_teacher: "Visits any centre: computer, drawing, music or other specialist subjects.",
+  computer_teacher: "Goes to any centre: runs its computer classes, the computer register, tests and talent.",
+  misc_teacher: "Visits any centre: drawing, music or other specialist subjects.",
   store_manager: "Manages supplies — stock overview and distribution to students.",
   rider: "One centre: checks in and out there, and nothing else.",
 };
@@ -42,7 +45,7 @@ export const ROLE_BLURB: Record<Role, string> = {
 /** Roles that work across every centre rather than being pinned to one. */
 export function isGlobalRole(role: Role) {
   return role === "super_admin" || role === "admin" || role === "mentor"
-    || role === "auditor" || role === "sports_teacher" || role === "misc_teacher";
+    || role === "auditor" || role === "sports_teacher" || role === "computer_teacher" || role === "misc_teacher";
 }
 
 /** Structural settings — sessions, classes, promotion, centres, admins. */
@@ -63,15 +66,17 @@ export function isTeaching(role: Role) {
  */
 export const CREATABLE_ROLES: Record<Role, Role[]> = {
   super_admin: ["super_admin", "admin", "mentor", "center_manager", "teacher",
-    "backup_teacher", "auditor", "sports_teacher", "misc_teacher", "store_manager", "rider"],
+    "backup_teacher", "auditor", "sports_teacher", "computer_teacher", "misc_teacher",
+    "store_manager", "rider"],
   admin: ["mentor", "center_manager", "teacher", "backup_teacher", "auditor",
-    "sports_teacher", "misc_teacher", "store_manager", "rider"],
+    "sports_teacher", "computer_teacher", "misc_teacher", "store_manager", "rider"],
   mentor: [],
   center_manager: ["teacher"],
   teacher: [],
   backup_teacher: [],
   auditor: [],
   sports_teacher: [],
+  computer_teacher: [],
   misc_teacher: [],
   store_manager: [],
   rider: [],
@@ -162,6 +167,8 @@ export type Feature =
   | "centreFeedback" | "centreFeedbackReports"
   // sports: running a centre's games — the register, tests, and talent.
   | "sports"
+  // computer: the same remit as sports, for a centre's computer classes.
+  | "computer"
   | "syllabus";
 
 /** One explicit list per role — no inference, so a gate is read, not deduced. */
@@ -171,14 +178,14 @@ const FEATURES: Record<Role, Feature[]> = {
     "calendar", "ptm", "followUps", "supplies", "statistics", "reports",
     "staff", "centres", "coverage", "counselling", "teacherRemarks", "messages",
     "audits", "auditReports", "leaveApprovals", "centreFeedbackReports", "syllabus",
-    "sports",
+    "sports", "computer",
   ],
   admin: [
     "students", "attendance", "timetable", "exams", "progressReports",
     "calendar", "ptm", "followUps", "supplies", "statistics", "reports",
     "staff", "centres", "coverage", "counselling", "teacherRemarks", "messages",
     "audits", "auditReports", "leaveApprovals", "centreFeedbackReports", "syllabus",
-    "sports",
+    "sports", "computer",
   ],
   // the whole point of the mentor role is that this list is short
   mentor: [
@@ -207,6 +214,7 @@ const FEATURES: Record<Role, Feature[]> = {
   // A sports teacher sees a child only as a player: the sports pages carry the
   // names they need, and nothing of the classroom record comes with them.
   sports_teacher: ["sports", "calendar", "messages"],
+  computer_teacher: ["computer", "calendar", "messages"],
   // Misc teachers (computer, drawing, music, etc.) have the same base access
   // as sports teachers; super_admin can grant extra pages via menu access.
   // Misc teachers (computer, drawing, music, etc.) visit any centre like a

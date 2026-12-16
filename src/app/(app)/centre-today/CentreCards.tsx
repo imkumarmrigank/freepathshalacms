@@ -54,11 +54,12 @@ export default function CentreCards({ rows, on }: { rows: CentreCard[]; on: stri
                 )}
                 {r.audit_visits > 0 && <Chip tone="info">{t("Audit visit")}</Chip>}
                 {r.sports_visits > 0 && <Chip tone="info">{t("Sports session")}</Chip>}
+                {r.computer_visits > 0 && <Chip tone="info">{t("Computer class")}</Chip>}
                 {r.flags > 0 && <Chip tone="warn">{t("{n} flagged", { n: r.flags })}</Chip>}
                 {r.notes_written > 0 && (
                   <Chip>{t("{n} written up", { n: r.notes_written })}</Chip>
                 )}
-                {r.ptms + r.audit_visits + r.sports_visits + r.flags + r.notes_written === 0 && (
+                {r.ptms + r.audit_visits + r.sports_visits + r.computer_visits + r.flags + r.notes_written === 0 && (
                   <span className="text-[12px] text-[var(--faint)]">
                     {t("nothing else recorded")}
                   </span>
