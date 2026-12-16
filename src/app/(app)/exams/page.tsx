@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { requireFeature, effectiveTeacherIds } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { requireUser, effectiveTeacherIds } from "@/lib/auth";
+import { canSeeExams } from "@/lib/menu-overrides";
 import { query } from "@/lib/db";
 import { centersForUser, currentSession, listClasses, resolveCenterId } from "@/lib/queries";
 import { Alert, Badge, Card, Empty, Meter, PageHeader } from "@/components/ui";
@@ -9,14 +11,17 @@ import { EXAM_TYPE_LABEL, EXAM_TYPES } from "@/lib/exam-meta";
 import NewExamForm from "./NewExamForm";
 import MonthlyExamForm from "./MonthlyExamForm";
 import PromotionalExamForm from "./PromotionalExamForm";
-import { isGlobalRole, isTeaching } from "@/lib/roles";
+import { can, isGlobalRole, isTeaching } from "@/lib/roles";
 import Pager from "@/components/Pager";
 import { pageFrom, pageWindow, totalOf } from "@/lib/paginate";
 
 export default async function ExamsPage({
   searchParams,
 }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = await requireFeature("exams");
+  const user = await requireUser();
+  if (!(await canSeeExams(user.role))) redirect("/dashboard?denied=1");
+  // switched on under Menu access rather than held by the role: reading only
+  const canSetTests = isGlobalRole(user.role) && can(user.role, "exams");
   const sp = await searchParams;
   const [centers, classes, session] = await Promise.all([
     centersForUser(user), listClasses(), currentSession(),
@@ -198,13 +203,13 @@ export default async function ExamsPage({
         </div>
 
         <div className="flex flex-col gap-5">
-          {isGlobalRole(user.role) && (
+          {canSetTests && (
             <MonthlyExamForm centerCount={centers.length} />
           )}
-          {isGlobalRole(user.role) && (
+          {canSetTests && (
             <PromotionalExamForm centerCount={centers.length} />
           )}
-          {isGlobalRole(user.role) && (
+          {canSetTests && (
             <NewExamForm classes={myClasses} centers={centers}
               isAdmin isTeacher={false} />
           )}

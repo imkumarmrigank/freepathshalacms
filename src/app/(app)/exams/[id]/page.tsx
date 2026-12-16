@@ -1,5 +1,6 @@
-import { notFound } from "next/navigation";
-import { requireFeature, canTouchCenter, effectiveTeacherIds } from "@/lib/auth";
+import { notFound, redirect } from "next/navigation";
+import { requireUser, canTouchCenter, effectiveTeacherIds } from "@/lib/auth";
+import { canSeeExams } from "@/lib/menu-overrides";
 import { one, query } from "@/lib/db";
 import { Alert, Badge, Card, Empty, PageHeader, StatCard } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
@@ -10,10 +11,11 @@ import EditExam from "./EditExam";
 import PairSheet, { type PairRow } from "./PairSheet";
 import { partnerOf } from "@/lib/exam-pair";
 import { splitPaper } from "@/lib/exam-meta";
-import { isGlobalRole, isTeaching } from "@/lib/roles";
+import { can, isGlobalRole, isTeaching } from "@/lib/roles";
 
 export default async function ExamPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireFeature("exams");
+  const user = await requireUser();
+  if (!(await canSeeExams(user.role))) redirect("/dashboard?denied=1");
   const { id } = await params;
   const examId = Number(id);
 
@@ -38,7 +40,8 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
     return <Alert kind="bad">This test belongs to another centre.</Alert>;
 
   // Teachers may only edit tests for a class they hold.
-  let canEdit = !isTeaching(user.role);
+  const viewOnly = !can(user.role, "exams");
+  let canEdit = !viewOnly && !isTeaching(user.role);
   if (isTeaching(user.role)) {
     const allotted = await one<{ id: number }>(
       `SELECT id FROM teacher_classes
@@ -140,8 +143,9 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
       {!canEdit && (
         <div className="mb-4">
           <Alert kind="info">
+            {viewOnly ? "You have view-only access to these results." : <>
             You can see these results, but only a teacher allotted to {exam.class_name} or the
-            centre manager can change them.
+            centre manager can change them.</>}
           </Alert>
         </div>
       )}

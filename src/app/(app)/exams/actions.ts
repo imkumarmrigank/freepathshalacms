@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireUser, canTouchCenter, effectiveTeacherIds } from "@/lib/auth";
 import { one, query, tx } from "@/lib/db";
 import { currentSession } from "@/lib/queries";
-import { isGlobalRole, isTeaching } from "@/lib/roles";
+import { can, isGlobalRole, isTeaching } from "@/lib/roles";
 import { isMonth, isSettableExamType, monthlySubjectsFor, promotionalSubjectsFor } from "@/lib/exam-meta";
 import { partnerOf } from "@/lib/exam-pair";
 import { isCentreType } from "@/lib/centre-meta";
@@ -23,6 +23,7 @@ async function assertCanTouchClass(
   classLevelId: number,
   centerId: number,
 ) {
+  if (!can(user.role, "exams")) return "You can view tests and marks but not change them.";
   if (user.role === "super_admin") return null;
   if (!canTouchCenter(user, centerId)) return "That class is at another centre.";
   if (user.role === "mentor") return null;
@@ -44,7 +45,8 @@ export async function createExam(_prev: unknown, form: FormData) {
   const user = await requireUser();
   // Tests follow the centre's fixed formats, so only administrators set them.
   // Teachers and centre staff enter marks on the tests they are given.
-  if (!isGlobalRole(user.role)) return { error: "Only administrators can create tests." };
+  if (!isGlobalRole(user.role) || !can(user.role, "exams"))
+    return { error: "Only administrators can create tests." };
   const session = await currentSession();
   if (!session) return { error: "No academic session is open." };
 
@@ -342,7 +344,8 @@ export async function setExamStatus(_prev: unknown, form: FormData) {
  */
 export async function createMonthlyExams(_prev: unknown, form: FormData) {
   const user = await requireUser();
-  if (!isGlobalRole(user.role)) return { error: "Only administrators can create monthly exams." };
+  if (!isGlobalRole(user.role) || !can(user.role, "exams"))
+    return { error: "Only administrators can create monthly exams." };
 
   const session = await currentSession();
   if (!session) return { error: "No academic session is open." };
@@ -395,7 +398,8 @@ export async function createMonthlyExams(_prev: unknown, form: FormData) {
  */
 export async function createPromotionalExams(_prev: unknown, form: FormData) {
   const user = await requireUser();
-  if (!isGlobalRole(user.role)) return { error: "Only administrators can create promotional exams." };
+  if (!isGlobalRole(user.role) || !can(user.role, "exams"))
+    return { error: "Only administrators can create promotional exams." };
 
   const session = await currentSession();
   if (!session) return { error: "No academic session is open." };
@@ -444,6 +448,7 @@ export async function createPromotionalExams(_prev: unknown, form: FormData) {
 
 export async function deleteExam(_prev: unknown, form: FormData) {
   const user = await requireUser();
+  if (!can(user.role, "exams")) return { error: "You can view tests and marks but not change them." };
   if (isTeaching(user.role)) return { error: "Ask your centre manager to delete a test." };
   const examId = Number(form.get("exam_id"));
   const exam = await one<{ center_id: number }>(

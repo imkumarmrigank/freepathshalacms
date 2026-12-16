@@ -1,5 +1,5 @@
 import { query } from "@/lib/db";
-import { type Role } from "@/lib/roles";
+import { can, type Role } from "@/lib/roles";
 
 /** Create the table if it doesn't exist yet (idempotent). */
 export async function ensureMenuOverridesTable() {
@@ -32,6 +32,16 @@ export async function overridesForRole(role: Role): Promise<RoleOverrides> {
 export async function canSeeCentreToday(role: Role): Promise<boolean> {
   if (role === "super_admin" || role === "admin") return true;
   return (await overridesForRole(role)).granted.has("/centre-today");
+}
+
+/**
+ * Whether this role may open Tests & marks: the roles that work on tests, and
+ * any role the super admin has switched it on for under Menu access. A role
+ * that is only switched on reads; the actions still ask `can(role, "exams")`.
+ */
+export async function canSeeExams(role: Role): Promise<boolean> {
+  if (can(role, "exams")) return true;
+  return (await overridesForRole(role)).granted.has("/exams");
 }
 
 /** For the management UI: keys marked hidden and keys marked granted. */
