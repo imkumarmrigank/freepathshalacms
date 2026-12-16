@@ -11,6 +11,7 @@ import { isDropoutReason } from "@/lib/dropout-meta";
 import { isSection } from "@/lib/sections";
 import { RECOMMENDERS, PTM_RECOMMENDER } from "@/lib/promotion-meta";
 import { humanError } from "@/lib/human-error";
+import { fileRequests } from "@/lib/promotion-requests";
 
 const str = (f: FormData, k: string) => {
   const v = String(f.get(k) ?? "").trim();
@@ -393,9 +394,9 @@ export async function bulkSetPromotion(_prev: unknown, form: FormData) {
   const target = decision === "promote" && Number.isInteger(targetRaw) && targetRaw > 0 ? targetRaw : null;
   if (ids.length === 0) return { error: "Tick at least one student first." };
   if (ids.length > 300) return { error: "That is too many at once. Do the class in two goes." };
-  if (!["promote", "retain", "hold"].includes(decision))
-    return { error: "Choose promote, retain or hold." };
-  if (decision !== "promote" && !remarks)
+  if (!["promote", "retain", "hold", "request"].includes(decision))
+    return { error: "Choose what should happen to these children." };
+  if ((decision === "retain" || decision === "hold") && !remarks)
     return { error: "Say why — children kept back or put on hold need a remark the office can read." };
   if (user.role === "mentor" || user.role === "auditor")
     return { error: "Only the class teacher, the centre manager or the office can set this." };
@@ -421,6 +422,9 @@ export async function bulkSetPromotion(_prev: unknown, form: FormData) {
       return { error: "You are not allotted to one of these classes. Ask your centre manager." };
   }
 
+  // mid-session: nobody moves and nothing is decided until a manager approves
+  if (decision === "request") return fileRequests(user.uid, session.id, rows, targetRaw, remarks);
+
   // the class they are promoted to must be a real class above the one they are in
   if (target !== null) {
     const t = await one<{ sequence: number }>(
@@ -432,7 +436,13 @@ export async function bulkSetPromotion(_prev: unknown, form: FormData) {
 
   // children who have already been moved cannot be decided again from here
   const already = await query<{ id: number }>(
-    "SELECT enrollment_id AS id FROM promotion_moves WHERE enrollment_id = ANY($1::bigint[])", [ids]);
+    `SELECT m.enrollment_id AS id FROM promotion_moves m
+       JOIN enrollments e ON e.id = m.enrollment_id
+      WHERE m.enrollment_id = ANY($1::bigint[])
+        -- only a move into a later session; a mid-session move up does not settle the year end
+        AND EXISTS (SELECT 1 FROM enrollments nx JOIN academic_sessions ns ON ns.id = nx.session_id
+                     WHERE nx.student_id = e.student_id
+                       AND ns.sequence > (SELECT sequence FROM academic_sessions WHERE id = e.session_id))`, [ids]);
   if (already.length > 0)
     return { error: `${already.length} of these children have already been moved to the next class. Reload the page.` };
 

@@ -67,7 +67,7 @@ export default async function PromotionPage({
     query<{
       enrollment_id: number; student_id: number; student: string; enrollment_no: string;
       section: string | null; decision: string; marked_at: string | null; remark: string | null; remark_by: string | null;
-      target_name: string | null; moved_to: string | null;
+      target_name: string | null; moved_to: string | null; waiting_for: string | null; declined: string | null;
     }>(
       `SELECT e.id AS enrollment_id, s.id AS student_id,
               trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS student, s.enrollment_no,
@@ -75,24 +75,40 @@ export default async function PromotionPage({
               (SELECT u.name FROM users u WHERE u.id = e.promotion_marked_by) AS remark_by,
               (SELECT t.name FROM class_levels t WHERE t.id = e.promote_to_class_id) AS target_name,
               (SELECT t2.name FROM promotion_moves m JOIN class_levels t2 ON t2.id = m.to_class_level_id
-                WHERE m.enrollment_id = e.id LIMIT 1) AS moved_to
+                WHERE m.enrollment_id = e.id
+                  AND EXISTS (SELECT 1 FROM enrollments nx JOIN academic_sessions ns ON ns.id = nx.session_id
+                               WHERE nx.student_id = e.student_id
+                                 AND ns.sequence > (SELECT sequence FROM academic_sessions WHERE id = $1))
+                LIMIT 1) AS moved_to,
+              (SELECT t3.name FROM promotion_requests r JOIN class_levels t3 ON t3.id = r.to_class_level_id
+                WHERE r.enrollment_id = e.id AND r.status = 'pending' LIMIT 1) AS waiting_for,
+              (SELECT r.decision_note FROM promotion_requests r
+                WHERE r.enrollment_id = e.id AND r.status = 'declined'
+                  AND NOT EXISTS (SELECT 1 FROM promotion_requests r2 WHERE r2.enrollment_id = e.id AND r2.id > r.id)
+                LIMIT 1) AS declined
          FROM enrollments e JOIN students s ON s.id = e.student_id
         WHERE e.session_id = $1 AND e.center_id = $2 AND e.class_level_id = $3
           AND e.status = 'active' AND s.status = 'active'
         ORDER BY e.section, s.first_name, s.last_name`,
       [session.id, pick.center_id, pick.class_level_id]),
     tx((c) => resultsForSession(c, session.id, pick.center_id)),
-    query<{ id: number; name: string; allotted: number }>(
+    query<{ id: number; name: string; allotted: number; allotted_now: number }>(
       `SELECT cl.id, cl.name,
               EXISTS (SELECT 1 FROM teacher_classes tc
                        WHERE tc.class_level_id = cl.id AND tc.center_id = $2
                          AND tc.session_id = (SELECT n.id FROM academic_sessions n
                                WHERE n.sequence > (SELECT sequence FROM academic_sessions WHERE id = $3)
-                               ORDER BY n.sequence LIMIT 1)) AS allotted
+                               ORDER BY n.sequence LIMIT 1)) AS allotted,
+              EXISTS (SELECT 1 FROM teacher_classes tn
+                       WHERE tn.class_level_id = cl.id AND tn.center_id = $2 AND tn.session_id = $3) AS allotted_now
          FROM class_levels cl
         WHERE cl.is_active AND cl.sequence > (SELECT sequence FROM class_levels WHERE id = $1)
         ORDER BY cl.sequence`, [pick.class_level_id, pick.center_id, session.id]),
   ]);
+
+  const later = await query<{ id: number }>(
+    "SELECT id FROM academic_sessions WHERE sequence > (SELECT sequence FROM academic_sessions WHERE id = $1) LIMIT 1",
+    [session.id]);
 
   const rows: PromoteRow[] = kids.map((k) => {
     const v = verdicts.get(k.student_id);
@@ -100,7 +116,7 @@ export default async function PromotionPage({
     return {
       enrollmentId: Number(k.enrollment_id), studentId: Number(k.student_id),
       name: k.student, enrollmentNo: k.enrollment_no, section: k.section,
-      decision: k.marked_at ? k.decision : "auto", targetName: k.target_name, movedTo: k.moved_to,
+      decision: k.marked_at ? k.decision : "auto", targetName: k.target_name, movedTo: k.moved_to, waitingFor: k.waiting_for, declined: k.declined,
       remark: k.remark, remarkBy: k.remark_by,
       yearPct: has ? Math.round((v!.obtained / v!.max) * 1000) / 10 : null,
       passed: has ? v!.passed : null,
@@ -114,7 +130,8 @@ export default async function PromotionPage({
       <BulkPromote
         key={`${pick.center_id}-${pick.class_level_id}`}
         rows={rows}
-        targets={next.map((c) => ({ id: Number(c.id), name: c.name, allotted: Boolean(Number(c.allotted)) }))}
+        targets={next.map((c) => ({ id: Number(c.id), name: c.name, allotted: Boolean(Number(c.allotted)), allottedNow: Boolean(Number(c.allotted_now)) }))}
+        hasNextSession={later.length > 0}
         className={`${pick.class_name} · ${pick.center}`}
         options={opts.map((o) => ({
           value: `${o.center_id}-${o.class_level_id}`,

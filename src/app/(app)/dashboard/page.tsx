@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { listRequests } from "@/lib/promotion-requests";
+import { allowedCenterIds } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { requireUser, effectiveTeacherIds } from "@/lib/auth";
 import { query, one } from "@/lib/db";
@@ -244,6 +246,9 @@ export default async function Dashboard({
   const attPct = Number(attToday?.total ?? 0) > 0
     ? Math.round((Number(attToday!.present) / Number(attToday!.total)) * 100) : null;
 
+  const waitingRequests = ["center_manager", "admin", "super_admin"].includes(user.role)
+    ? await listRequests(allowedCenterIds(user), true) : [];
+
   return (
     <>
       {denied && <div className="mb-5"><Alert kind="bad">You don’t have access to that page.</Alert></div>}
@@ -279,6 +284,20 @@ export default async function Dashboard({
           {user.centerName ?? t("All centres")} · {t("Session {s}", { s: session.name })}
         </p>
       </div>
+
+      {waitingRequests.length > 0 && (
+        <Link href="/promotion/requests" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#fedf89] bg-[#fffaeb] px-4 py-3 transition hover:-translate-y-0.5">
+          <div>
+            <div className="text-[14px] font-semibold">Promotion requests</div>
+            <div className="text-[13px] text-[#b54708]">
+              {waitingRequests.length === 1
+                ? "1 child is waiting for your approval to move up a class"
+                : `${waitingRequests.length} children are waiting for your approval to move up a class`}
+            </div>
+          </div>
+          <span className="btn btn-primary">Review</span>
+        </Link>
+      )}
 
       {promo && Number(promo.total) > 0 && (
         <Link href="/promotion" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--border)] bg-white px-4 py-3 transition hover:-translate-y-0.5">

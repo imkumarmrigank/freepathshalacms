@@ -44,6 +44,7 @@ const TREE: TreeNode[] = [
       {
         label: "Promotions", children: [
           { href: "/promotion", label: "Promote my class", roles: ["teacher", "backup_teacher", "center_manager", "admin", "super_admin"] },
+          { href: "/promotion/requests", label: "Promotion requests", roles: ["center_manager", "admin", "super_admin"] },
           { href: "/manage/promotions", label: "Run promotion", roles: ["super_admin"] },
           { href: "/manage/promotions/summary", label: "Summary", roles: ["super_admin"] },
           { href: "/manage/promotions/log", label: "Promotion log", roles: ["super_admin", "admin"] },

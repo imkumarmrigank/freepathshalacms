@@ -8,7 +8,7 @@ import { FormMessage } from "@/components/form";
 
 export type PromoteRow = {
   enrollmentId: number; studentId: number; name: string; enrollmentNo: string;
-  section: string | null; decision: string; targetName: string | null; movedTo: string | null;
+  section: string | null; decision: string; targetName: string | null; movedTo: string | null; waitingFor: string | null; declined: string | null;
   remark: string | null; remarkBy: string | null;
   yearPct: number | null; passed: boolean | null;
 };
@@ -22,15 +22,16 @@ const DECISION_STYLE: Record<string, string> = {
 };
 
 export default function BulkPromote({
-  rows, targets, className, options, selected,
+  rows, targets, hasNextSession, className, options, selected,
 }: {
-  rows: PromoteRow[]; targets: { id: number; name: string; allotted: boolean }[]; className: string;
+  rows: PromoteRow[]; targets: { id: number; name: string; allotted: boolean; allottedNow: boolean }[];
+  hasNextSession: boolean; className: string;
   options: { value: string; label: string }[]; selected: string;
 }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(bulkSetPromotion, null);
   const [ticked, setTicked] = useState<Set<number>>(new Set());
-  const [decision, setDecision] = useState("promote");
+  const [decision, setDecision] = useState("request");
   const [remarks, setRemarks] = useState("");
   const nextClass = targets[0]?.name ?? null;
   const [targetId, setTargetId] = useState<number | null>(targets[0]?.id ?? null);
@@ -44,17 +45,21 @@ export default function BulkPromote({
   const undecided = useMemo(() => rows.filter((r) => !r.movedTo && (!r.decision || r.decision === "auto")).map((r) => r.enrollmentId), [rows]);
   const toggle = (id: number) => setTicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const pickSet = (ids: number[]) => setTicked(new Set(ids));
-  const needsRemark = decision !== "promote";
+  const needsRemark = decision !== "promote" || !hasNextSession;
+  const movingUp = decision === "promote" || decision === "request";
   const chosen = rows.filter((r) => ticked.has(r.enrollmentId));
-  const outcome = decision === "promote" ? (targetName ? `promoted to ${targetName}` : "passed out")
+  const outcome = decision === "request" ? `ready to move up to ${targetName} now`
+    : decision === "promote" ? (targetName ? `promoted to ${targetName}` : "passed out")
     : decision === "retain" ? "kept in the same class" : "put on hold";
   function review() {
     if (ticked.size === 0) return setProblem("Tick at least one student first.");
-    if (needsRemark && !remarks.trim()) return setProblem("Say why — a remark is needed to retain or hold.");
+    if (decision !== "promote" && !remarks.trim()) return setProblem(decision === "request"
+      ? "Say why they should move up now. The manager reads this before approving."
+      : "Say why — a remark is needed to retain or hold.");
     setProblem(null);
     setConfirming(true);
   }
-  const verb = decision === "promote" ? "Promote" : decision === "retain" ? "Retain" : "Hold";
+  const verb = decision === "request" ? "Ask for" : decision === "promote" ? "Promote" : decision === "retain" ? "Retain" : "Hold";
 
   return (
     <div className="pb-64 lg:pb-32">
@@ -69,7 +74,10 @@ export default function BulkPromote({
           </label>
           <p className="text-[13px] text-[var(--muted)]">
             {nextClass ? <>Next class in the ladder: <strong>{nextClass}</strong>; you can choose another below.</> : "Highest class — the children pass out."}{" "}
-            Promoting places the child in the next class of the next session right away; retain and hold are recorded for the office.
+            To move a child up now, send a request: your centre manager approves it.{" "}
+            {hasNextSession
+              ? "Promote places the child in their class for the next session."
+              : "Promote at the end of the session only records your decision for the year-end run."}
           </p>
         </div>
       </Card>
@@ -117,12 +125,17 @@ export default function BulkPromote({
                             {r.passed ? "pass" : "below pass mark"}</span></>
                       )}
                     </td>
-                    <td>{r.movedTo ? (
+                    <td>{r.waitingFor ? (
+                      <span className="rounded-full bg-[#fffaeb] px-2 py-0.5 text-[12px] font-medium text-[#b54708]">
+                        Waiting for manager → {r.waitingFor}</span>
+                    ) : r.movedTo ? (
                       <span className="rounded-full bg-[#ecfdf3] px-2 py-0.5 text-[12px] font-medium text-[#067647]">
                         Moved to {r.movedTo}</span>
                     ) : (
                       <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${DECISION_STYLE[d] ?? DECISION_STYLE.auto}`}>
                         {DECISION_LABEL[d] ?? d}{d === "promote" && r.targetName ? ` → ${r.targetName}` : ""}</span>
+                    )}{r.declined && !r.waitingFor && (
+                      <div className="mt-1 text-[12px] text-[#b42318]">Manager declined: {r.declined}</div>
                     )}</td>
                     <td className="max-w-[320px] text-[12.5px] text-[var(--muted)]">
                       {r.remark ?? "—"}{r.remarkBy && r.remark ? <span> — {r.remarkBy}</span> : null}
@@ -142,25 +155,30 @@ export default function BulkPromote({
           <span className="text-[13px] font-medium">{ticked.size} selected</span>
           <select className="input" name="promotion_decision" value={decision}
             onChange={(e) => setDecision(e.target.value)}>
-            <option value="promote">Promote (move up)</option>
+            <option value="request">Move up now (manager approves)</option>
+            <option value="promote">{hasNextSession ? "Promote for next session" : "Promote at the end of the session"}</option>
             <option value="retain">Retain in the same class</option>
             <option value="hold">Hold — decide later</option>
           </select>
-          {decision === "promote" && targets.length > 0 && (
+          {movingUp && targets.length > 0 && (
             <label className="flex items-center gap-2 text-[13px]">
               <span className="text-[var(--muted)]">to class</span>
               <select className="input" name="target_class_id" value={targetId ?? ""}
                 onChange={(e) => setTargetId(Number(e.target.value))}>
-                {targets.map((t, i) => (
-                  <option key={t.id} value={t.id} disabled={!t.allotted}>
-                    {t.name}{i === 0 ? " (next)" : ""}{t.allotted ? "" : " — no teacher allotted yet"}</option>
-                ))}
+                {targets.map((t, i) => {
+                  // a move now needs a teacher this session; a promotion for next session needs one then
+                  const ok = decision === "promote" && hasNextSession ? t.allotted : t.allottedNow;
+                  return (
+                    <option key={t.id} value={t.id} disabled={!ok}>
+                      {t.name}{i === 0 ? " (next)" : ""}{ok ? "" : " — no teacher allotted"}</option>
+                  );
+                })}
               </select>
             </label>
           )}
           <input className="input min-w-[220px] flex-1" name="promotion_remarks" value={remarks}
             onChange={(e) => setRemarks(e.target.value)}
-            placeholder={needsRemark ? "Why? (required)" : "Remark for the office (optional)"} />
+            placeholder={decision !== "promote" ? "Why? (required)" : "Remark for the office (optional)"} />
           <button type="button" className="btn btn-primary" disabled={pending} onClick={review}>
             {pending ? "Saving…" : `${verb} ${ticked.size} ${ticked.size === 1 ? "student" : "students"}`}
           </button>
@@ -180,9 +198,12 @@ export default function BulkPromote({
             <div className="border-b border-[var(--border)] px-5 py-4">
               <h2 className="text-[17px] font-semibold">Please confirm</h2>
               <p className="mt-1 text-[13.5px] text-[var(--muted)]">
-                You are about to mark <strong className="text-[var(--text)]">{chosen.length} {chosen.length === 1 ? "student" : "students"}</strong>{" "}
-                of {className} as <strong className="text-[var(--text)]">{outcome}</strong>.
-                {decision === "promote" && targetName && " They will be placed in that class for the next session straight away."}
+                {decision === "request" ? "You are about to ask your manager to approve" : "You are about to mark"} <strong className="text-[var(--text)]">{chosen.length} {chosen.length === 1 ? "student" : "students"}</strong>{" "}
+                of {className} {decision === "request" ? "as" : "as"} <strong className="text-[var(--text)]">{outcome}</strong>.
+                {decision === "request" && " They stay in their present class until the manager approves."}
+                {decision === "promote" && targetName && (hasNextSession
+                  ? " They will be placed in that class for the next session straight away."
+                  : " They stay in their present class until the year-end run.")}
               </p>
             </div>
             <ol className="min-h-0 flex-1 list-decimal overflow-y-auto px-9 py-3 text-[13.5px]">
@@ -206,7 +227,7 @@ export default function BulkPromote({
               </button>
               <button type="button" className="btn btn-primary" autoFocus
                 onClick={() => { setConfirming(false); formRef.current?.requestSubmit(); }}>
-                Yes, {decision === "promote" ? "promote" : decision === "retain" ? "retain" : "hold"} these {chosen.length}
+                Yes, {decision === "request" ? "send for" : decision === "promote" ? "promote" : decision === "retain" ? "retain" : "hold"} these {chosen.length}
               </button>
             </div>
           </div>
