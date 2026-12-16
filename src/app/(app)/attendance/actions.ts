@@ -86,6 +86,14 @@ export async function saveAttendance(_prev: unknown, form: FormData) {
         }
       }
 
+      // When the session is switched during a day, the marks already taken that
+      // day are filed under the old one. Saving the register again brings them
+      // into this session; a date from before this session began stays put.
+      const { rows: ses } = await c.query<{ start_date: string }>(
+        "SELECT start_date FROM academic_sessions WHERE id = $1", [sessionId]);
+      const sessionStart = String(ses[0]?.start_date ?? "").slice(0, 10);
+      const inSession = sessionStart !== "" && attDate >= sessionStart;
+
       let missing = 0;
       // a reason may still be given for an earlier day, but is only demanded from
       // the date the rule came in
@@ -119,7 +127,8 @@ export async function saveAttendance(_prev: unknown, form: FormData) {
                    ELSE EXCLUDED.reason END,
                  marked_by = EXCLUDED.marked_by,
                  marked_at = now(), enrollment_id = EXCLUDED.enrollment_id,
-                 class_level_id = EXCLUDED.class_level_id`,
+                 class_level_id = EXCLUDED.class_level_id${inSession
+                   ? ", session_id = EXCLUDED.session_id" : ""}`,
           [enr.student_id, enr.id, sessionId, classLevelId, centerId, attDate, e.status,
            e.reason, user.uid],
         );
