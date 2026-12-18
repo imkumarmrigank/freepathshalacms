@@ -53,6 +53,11 @@ export function canAdminister(role: Role) {
   return role === "super_admin";
 }
 
+/** Who the office may allot further centres to, on top of their own. */
+export function canWorkAtSeveralCentres(role: Role) {
+  return role === "teacher" || role === "center_manager";
+}
+
 /** Does the day-to-day work of a class: register, marks, plans. */
 export function isTeaching(role: Role) {
   return role === "teacher" || role === "backup_teacher";

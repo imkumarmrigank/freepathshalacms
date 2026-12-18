@@ -3,7 +3,7 @@ import { forgetCurrentSession } from "@/lib/queries";
 import { isCentreType } from "@/lib/centre-meta";
 import { revalidatePath } from "next/cache";
 import { requireRole, requireUser, hashPassword, canTouchCenter } from "@/lib/auth";
-import { canCreateCentre, canCreateRole, canManageStaff, isGlobalRole, type Role, isTeaching, needsCentre } from "@/lib/roles";
+import { canCreateCentre, canCreateRole, canManageStaff, isGlobalRole, type Role, isTeaching, needsCentre, canWorkAtSeveralCentres } from "@/lib/roles";
 import { one, query } from "@/lib/db";
 import { GEOFENCE_DEFAULT_M, GEOFENCE_MAX_M, GEOFENCE_MIN_M } from "@/lib/geo";
 import { humanError } from "@/lib/human-error";
@@ -174,14 +174,14 @@ export async function saveStaff(_prev: unknown, form: FormData) {
 }
 
 /**
- * The further centres a teacher may work at. Only a super admin or admin allots
+ * The further centres a teacher or centre manager may work at. Only a super admin or admin allots
  * them; anyone else saving the record leaves them as they are.
  */
 async function saveExtraCentres(
   userId: number, actor: { uid: number; role: Role }, role: Role,
   homeId: number | null, form: FormData,
 ) {
-  if (role !== "teacher") {
+  if (!canWorkAtSeveralCentres(role)) {
     await query("DELETE FROM user_centers WHERE user_id = $1", [userId]);
     return;
   }

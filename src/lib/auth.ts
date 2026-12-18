@@ -7,10 +7,10 @@ import bcrypt from "bcryptjs";
 import { one, query } from "./db";
 
 export const COOKIE = "fp_session";
-/** Which of their centres a multi-centre teacher is working at just now. */
+/** Which of their centres a multi-centre person is working at just now. */
 export const CENTRE_COOKIE = "fp_centre";
 export type { Role } from "./roles";
-import { can, isGlobalRole, type Feature, type Role } from "./roles";
+import { can, canWorkAtSeveralCentres, isGlobalRole, type Feature, type Role } from "./roles";
 
 export type SessionUser = {
   uid: number;
@@ -21,7 +21,7 @@ export type SessionUser = {
   centerName: string | null;
   /** The centre on their staff record. centerId is the one they are working at now. */
   homeCenterId: number | null;
-  /** Further centres a teacher has been allotted by the office. Empty otherwise. */
+  /** Further centres a teacher or manager has been allotted by the office. Empty otherwise. */
   extraCenterIds: number[];
   /** Centres a backup teacher is currently standing in at. Empty otherwise. */
   centerIds: number[];
@@ -77,7 +77,7 @@ const posting = cache(async (uid: number) => {
   }
 });
 
-/** Centres allotted to a teacher on top of their own. Read live, so no re-login. */
+/** Centres allotted to a teacher or centre manager on top of their own. Read live, so no re-login. */
 const extras = cache(async (uid: number) => {
   try {
     return await query<{ id: number; name: string }>(
@@ -99,7 +99,7 @@ export async function getSession(): Promise<SessionUser | null> {
     let centerId = home;
     let centerName = now ? now.center_name
       : payload.centerName == null ? null : String(payload.centerName);
-    const more = payload.role === "teacher" && home != null
+    const more = canWorkAtSeveralCentres(payload.role as Role) && home != null
       ? (await extras(Number(payload.uid))).filter((c) => Number(c.id) !== home) : [];
     // the switcher only chooses among centres already allotted to them
     const chosen = Number((await cookies()).get(CENTRE_COOKIE)?.value);

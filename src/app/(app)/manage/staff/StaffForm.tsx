@@ -3,7 +3,7 @@ import { useActionState, useState } from "react";
 import { saveStaff } from "../actions";
 import { Card, Field } from "@/components/ui";
 import { FormMessage, Submit } from "@/components/form";
-import { CREATABLE_ROLES, ROLE_LABEL, needsCentre, type Role } from "@/lib/roles";
+import { CREATABLE_ROLES, ROLE_LABEL, canWorkAtSeveralCentres, needsCentre, type Role } from "@/lib/roles";
 
 export type Staff = {
   id: number; name: string; email: string; phone: string | null; role: string;
@@ -79,11 +79,11 @@ export default function StaffForm({
           </>
         )}
 
-        {role === "teacher" && (actorRole === "super_admin" || actorRole === "admin") && (
+        {canWorkAtSeveralCentres(role as Role) && (actorRole === "super_admin" || actorRole === "admin") && (
           <fieldset className="mb-4">
             <legend className="text-[13px] font-medium">Also works at</legend>
             <p className="mb-2 text-[12px] text-[var(--muted)]">
-              Tick any other centre this teacher may mark attendance and do their work for.
+              Tick any other centre this person may work at, with the same rights as at their own.
               The centre above stays their own.
             </p>
             <input type="hidden" name="extra_present" value="1" />

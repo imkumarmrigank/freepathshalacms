@@ -34,7 +34,7 @@ export default async function StaffPage({
             (c.manager_id = u.id) AS is_manager,
             (SELECT group_concat(x.name ORDER BY x.code SEPARATOR ', ')
                FROM user_centers uc JOIN centers x ON x.id = uc.center_id
-              WHERE uc.user_id = u.id AND u.role = 'teacher') AS also_at
+              WHERE uc.user_id = u.id AND u.role IN ('teacher','center_manager')) AS also_at
        FROM users u LEFT JOIN centers c ON c.id = u.center_id
       WHERE ${showTest ? "u.is_test" : "NOT u.is_test"} ${scope}
       ORDER BY u.role, u.name`,
