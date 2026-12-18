@@ -33,9 +33,16 @@ export default async function PromotionPage({
   let scope = "";
   if (isTeaching(user.role)) {
     params.push(effectiveTeacherIds(user));
+    const mine = params.length;
+    let here = "tc.center_id = e.center_id";
+    // allotted centres: their classes apply at whichever one they are working at
+    if (user.extraCenterIds.length > 0) {
+      params.push(user.centerId);
+      here = `e.center_id = $${params.length}`;
+    }
     scope = `AND EXISTS (SELECT 1 FROM teacher_classes tc
-                          WHERE tc.user_id = ANY($${params.length}::bigint[]) AND tc.session_id = e.session_id
-                            AND tc.class_level_id = e.class_level_id AND tc.center_id = e.center_id)`;
+                          WHERE tc.user_id = ANY($${mine}::bigint[]) AND tc.session_id = e.session_id
+                            AND tc.class_level_id = e.class_level_id AND ${here})`;
   } else if (centers !== null) {
     params.push(centers);
     scope = `AND e.center_id = ANY($${params.length}::bigint[])`;
@@ -95,12 +102,12 @@ export default async function PromotionPage({
     query<{ id: number; name: string; allotted: number; allotted_now: number }>(
       `SELECT cl.id, cl.name,
               EXISTS (SELECT 1 FROM teacher_classes tc
-                       WHERE tc.class_level_id = cl.id AND tc.center_id = $2
+                       WHERE tc.class_level_id = cl.id AND (tc.center_id = $2 OR tc.user_id IN (SELECT user_id FROM user_centers WHERE center_id = $2))
                          AND tc.session_id = (SELECT n.id FROM academic_sessions n
                                WHERE n.sequence > (SELECT sequence FROM academic_sessions WHERE id = $3)
                                ORDER BY n.sequence LIMIT 1)) AS allotted,
               EXISTS (SELECT 1 FROM teacher_classes tn
-                       WHERE tn.class_level_id = cl.id AND tn.center_id = $2 AND tn.session_id = $3) AS allotted_now
+                       WHERE tn.class_level_id = cl.id AND (tn.center_id = $2 OR tn.user_id IN (SELECT user_id FROM user_centers WHERE center_id = $2)) AND tn.session_id = $3) AS allotted_now
          FROM class_levels cl
         WHERE cl.is_active AND cl.sequence > (SELECT sequence FROM class_levels WHERE id = $1)
         ORDER BY cl.sequence`, [pick.class_level_id, pick.center_id, session.id]),

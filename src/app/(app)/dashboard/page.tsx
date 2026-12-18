@@ -240,8 +240,10 @@ export default async function Dashboard({
       WHERE e.session_id = $1 AND e.status = 'active' AND s.status = 'active'
         AND EXISTS (SELECT 1 FROM teacher_classes tc
                      WHERE tc.user_id = ANY($2::bigint[]) AND tc.session_id = e.session_id
-                       AND tc.class_level_id = e.class_level_id AND tc.center_id = e.center_id)`,
-    [session.id, effectiveTeacherIds(user)]) : null;
+                       AND tc.class_level_id = e.class_level_id
+                       AND ${user.extraCenterIds.length > 0 ? "e.center_id = $3" : "tc.center_id = e.center_id"})`,
+    [session.id, effectiveTeacherIds(user),
+      ...(user.extraCenterIds.length > 0 ? [user.centerId] : [])]) : null;
 
   const t = await getT();
   const greeting = hour < 12 ? t("Good morning")

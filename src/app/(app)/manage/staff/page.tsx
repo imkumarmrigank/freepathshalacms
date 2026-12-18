@@ -27,11 +27,14 @@ export default async function StaffPage({
     id: number; name: string; email: string; phone: string | null; role: Role;
     center_id: number | null; center_name: string | null; designation: string | null;
     subject: string | null; is_active: boolean; last_login_at: string | null;
-    is_manager: boolean; is_test: boolean;
+    is_manager: boolean; is_test: boolean; also_at: string | null;
   }>(
     `SELECT u.id, u.name, u.email, u.phone, u.role, u.center_id, c.name AS center_name,
             u.designation, u.subject, u.is_active, u.last_login_at, u.is_test,
-            (c.manager_id = u.id) AS is_manager
+            (c.manager_id = u.id) AS is_manager,
+            (SELECT group_concat(x.name ORDER BY x.code SEPARATOR ', ')
+               FROM user_centers uc JOIN centers x ON x.id = uc.center_id
+              WHERE uc.user_id = u.id AND u.role = 'teacher') AS also_at
        FROM users u LEFT JOIN centers c ON c.id = u.center_id
       WHERE ${showTest ? "u.is_test" : "NOT u.is_test"} ${scope}
       ORDER BY u.role, u.name`,
@@ -44,6 +47,12 @@ export default async function StaffPage({
            FROM users WHERE id = $1`,
         [Number(edit)])
     : null;
+
+  const extraCentres = editing
+    ? (await query<{ center_id: number }>(
+        "SELECT center_id FROM user_centers WHERE user_id = $1", [editing.id]))
+        .map((r) => Number(r.center_id))
+    : [];
 
   return (
     <>
@@ -106,7 +115,10 @@ export default async function StaffPage({
                             {r.is_test && <Badge tone="warn">Test login</Badge>}
                           </div>
                         </td>
-                        <td className="text-[var(--muted)]">{r.center_name ?? "—"}</td>
+                        <td className="text-[var(--muted)]">
+                          {r.center_name ?? "—"}
+                          {r.also_at && <div className="text-[12px]">Also: {r.also_at}</div>}
+                        </td>
                         <td className="text-[13px] text-[var(--muted)]">
                           {r.last_login_at ? fmtDateTime(r.last_login_at) : "Never"}
                         </td>
@@ -125,7 +137,7 @@ export default async function StaffPage({
         <div className="lg:col-span-2">
           <StaffForm staff={editing} centers={centers} key={editing?.id ?? "new"}
             isAdmin={user.role === "super_admin"} ownCenterId={user.centerId}
-            actorRole={user.role} />
+            actorRole={user.role} extraCentres={extraCentres} />
         </div>
       </div>
     </>

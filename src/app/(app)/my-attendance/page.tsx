@@ -13,14 +13,14 @@ const TONE: Record<string, string> = {
 export default async function MyAttendancePage() {
   const user = await requireFeature("ownCheckIn");
   const t = await getT();
-  if (!user.centerId)
+  if (!user.homeCenterId)
     return <Alert kind="warn">
       {t("You are not assigned to a centre, so check-in is unavailable.")}
     </Alert>;
 
   const center = await one<{
     name: string; latitude: number | null; longitude: number | null; geofence_radius_m: number;
-  }>("SELECT name, latitude, longitude, geofence_radius_m FROM centers WHERE id = $1", [user.centerId]);
+  }>("SELECT name, latitude, longitude, geofence_radius_m FROM centers WHERE id = $1", [user.homeCenterId]);
 
   const [todayRow, spells, history, summary] = await Promise.all([
     one<{

@@ -20,7 +20,8 @@ export async function fileRequests(
     return { error: "Choose a class above the one these children are in." };
   for (const centerId of new Set(rows.map((r) => Number(r.center_id)))) {
     const has = await one<{ id: number }>(
-      "SELECT id FROM teacher_classes WHERE session_id = $1 AND class_level_id = $2 AND center_id = $3 LIMIT 1",
+      `SELECT id FROM teacher_classes WHERE session_id = $1 AND class_level_id = $2
+          AND (center_id = $3 OR user_id IN (SELECT user_id FROM user_centers WHERE center_id = $3)) LIMIT 1`,
       [sessionId, targetId, centerId]);
     if (!has) return { error: `${t.name} has no teacher allotted at this centre. Ask your centre manager to allot the class first.` };
   }

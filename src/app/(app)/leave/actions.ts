@@ -44,7 +44,7 @@ export async function applyForLeave(_prev: unknown, form: FormData): Promise<Res
     `INSERT INTO staff_leave_requests
        (user_id, center_id, leave_type, starts_on, ends_on, half_day, reason)
      VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    [user.uid, user.centerId ?? null, type, startsOn, endsOn, halfDay, reason],
+    [user.uid, user.homeCenterId ?? null, type, startsOn, endsOn, halfDay, reason],
   );
 
   revalidatePath("/leave");

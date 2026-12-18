@@ -79,7 +79,7 @@ export default async function NewInteractionPage({
   const mentors = await query<{ id: number; name: string }>(
     `SELECT u.id, u.name FROM users u
       WHERE u.is_active AND NOT u.is_test AND u.role <> 'super_admin'
-        ${centerId ? "AND (u.center_id = $1 OR u.center_id IS NULL)" : ""}
+        ${centerId ? "AND (u.center_id = $1 OR u.center_id IS NULL OR u.id IN (SELECT user_id FROM user_centers WHERE center_id = $1))" : ""}
       ORDER BY u.name`,
     centerId ? [centerId] : [],
   );

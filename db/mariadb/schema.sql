@@ -1401,3 +1401,12 @@ CREATE TABLE `users` (
   KEY `idx_users_real` (`role`),
   CONSTRAINT `users_role_check` CHECK ((role IN ('super_admin', 'admin', 'mentor', 'center_manager', 'teacher', 'backup_teacher', 'auditor', 'sports_teacher', 'misc_teacher', 'store_manager', 'rider')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+  `user_id` BIGINT NOT NULL,
+  `center_id` BIGINT NOT NULL,
+  `added_by` BIGINT NULL,
+  `added_at` TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`user_id`, `center_id`),
+  KEY `user_centers_center_id_idx` (`center_id`),
+  CONSTRAINT `user_centers_user_fk` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `user_centers_center_fk` FOREIGN KEY (`center_id`) REFERENCES `centers` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

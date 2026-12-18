@@ -70,6 +70,10 @@ export async function createPlan(_prev: unknown, form: FormData) {
       if (!t) return { error: "Teacher not found." };
       teacherId = chosen;
       centerId = t.center_id;
+      // a manager planning for a teacher allotted to their centre plans for that centre
+      if (user.centerId && user.centerId !== t.center_id && await one(
+        "SELECT 1 AS ok FROM user_centers WHERE user_id = $1 AND center_id = $2", [chosen, user.centerId]))
+        centerId = user.centerId;
     }
     if (isGlobalRole(user.role) && form.get("center_id"))
       centerId = Number(form.get("center_id"));

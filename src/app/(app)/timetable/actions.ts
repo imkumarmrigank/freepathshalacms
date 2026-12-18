@@ -40,7 +40,9 @@ export async function saveSlot(_prev: unknown, form: FormData) {
     const t = await one<{ center_id: number | null; role: string }>(
       "SELECT center_id, role FROM users WHERE id = $1 AND is_active", [teacherId]);
     if (!t) return { error: "Teacher not found." };
-    if (t.center_id !== centerId) return { error: "That teacher is not at this centre." };
+    if (t.center_id !== centerId && !(await one(
+      "SELECT 1 AS ok FROM user_centers WHERE user_id = $1 AND center_id = $2", [teacherId, centerId])))
+      return { error: "That teacher is not at this centre." };
   }
 
   const id = form.get("id") ? Number(form.get("id")) : null;

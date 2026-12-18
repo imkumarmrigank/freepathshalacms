@@ -12,8 +12,9 @@ export type Staff = {
 };
 
 export default function StaffForm({
-  staff, centers, isAdmin, ownCenterId, actorRole,
+  staff, centers, isAdmin, ownCenterId, actorRole, extraCentres = [],
 }: {
+  extraCentres?: number[];
   staff?: Staff | null;
   centers: { id: number; code: string; name: string }[];
   isAdmin: boolean;
@@ -76,6 +77,26 @@ export default function StaffForm({
               Teachers you add join your centre.
             </p>
           </>
+        )}
+
+        {role === "teacher" && (actorRole === "super_admin" || actorRole === "admin") && (
+          <fieldset className="mb-4">
+            <legend className="text-[13px] font-medium">Also works at</legend>
+            <p className="mb-2 text-[12px] text-[var(--muted)]">
+              Tick any other centre this teacher may mark attendance and do their work for.
+              The centre above stays their own.
+            </p>
+            <input type="hidden" name="extra_present" value="1" />
+            <div className="grid grid-cols-2 gap-1.5">
+              {centers.map((c) => (
+                <label key={c.id} className="flex items-center gap-2 text-[13px]">
+                  <input type="checkbox" name="extra_center_id" value={c.id} className="h-4 w-4"
+                    defaultChecked={extraCentres.includes(Number(c.id))} />
+                  {c.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
         )}
 
         {role === "misc_teacher" && (

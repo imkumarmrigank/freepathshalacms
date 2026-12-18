@@ -78,7 +78,7 @@ export default async function FollowUpsPage({
     `SELECT u.id, u.name FROM users u
       WHERE u.is_active AND NOT u.is_test
         AND u.role IN ('teacher','backup_teacher','center_manager')
-        ${centerId ? "AND (u.center_id = $1 OR u.role = 'backup_teacher')" : ""}
+        ${centerId ? "AND (u.center_id = $1 OR u.role = 'backup_teacher' OR u.id IN (SELECT user_id FROM user_centers WHERE center_id = $1))" : ""}
       ORDER BY u.name`,
     centerId ? [centerId] : [],
   );

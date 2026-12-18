@@ -7,6 +7,8 @@ import bcrypt from "bcryptjs";
 import { one, query } from "./db";
 
 export const COOKIE = "fp_session";
+/** Which of their centres a multi-centre teacher is working at just now. */
+export const CENTRE_COOKIE = "fp_centre";
 export type { Role } from "./roles";
 import { can, isGlobalRole, type Feature, type Role } from "./roles";
 
@@ -17,6 +19,10 @@ export type SessionUser = {
   role: Role;
   centerId: number | null;
   centerName: string | null;
+  /** The centre on their staff record. centerId is the one they are working at now. */
+  homeCenterId: number | null;
+  /** Further centres a teacher has been allotted by the office. Empty otherwise. */
+  extraCenterIds: number[];
   /** Centres a backup teacher is currently standing in at. Empty otherwise. */
   centerIds: number[];
   /** Teachers this person is currently covering, whose classes they inherit. */
@@ -71,21 +77,43 @@ const posting = cache(async (uid: number) => {
   }
 });
 
+/** Centres allotted to a teacher on top of their own. Read live, so no re-login. */
+const extras = cache(async (uid: number) => {
+  try {
+    return await query<{ id: number; name: string }>(
+      `SELECT c.id, c.name FROM user_centers uc JOIN centers c ON c.id = uc.center_id
+        WHERE uc.user_id = $1 AND c.is_active ORDER BY c.code`, [uid]);
+  } catch {
+    return [];
+  }
+});
+
 export async function getSession(): Promise<SessionUser | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
     const now = await posting(Number(payload.uid));
+    const home = now ? (now.center_id == null ? null : Number(now.center_id))
+      : payload.centerId == null ? null : Number(payload.centerId);
+    let centerId = home;
+    let centerName = now ? now.center_name
+      : payload.centerName == null ? null : String(payload.centerName);
+    const more = payload.role === "teacher" && home != null
+      ? (await extras(Number(payload.uid))).filter((c) => Number(c.id) !== home) : [];
+    // the switcher only chooses among centres already allotted to them
+    const chosen = Number((await cookies()).get(CENTRE_COOKIE)?.value);
+    const at = more.find((c) => Number(c.id) === chosen);
+    if (at) { centerId = Number(at.id); centerName = at.name; }
     return {
       uid: Number(payload.uid),
       name: String(payload.name),
       email: String(payload.email),
       role: payload.role as Role,
-      centerId: now ? (now.center_id == null ? null : Number(now.center_id))
-        : payload.centerId == null ? null : Number(payload.centerId),
-      centerName: now ? now.center_name
-        : payload.centerName == null ? null : String(payload.centerName),
+      centerId,
+      centerName,
+      homeCenterId: home,
+      extraCenterIds: more.map((c) => Number(c.id)),
       centerIds: Array.isArray(payload.centerIds) ? payload.centerIds.map(Number) : [],
       coveringIds: Array.isArray(payload.coveringIds) ? payload.coveringIds.map(Number) : [],
       isTest: payload.isTest === true,
@@ -125,6 +153,8 @@ export const canManageCenter = (u: SessionUser) =>
 export function allowedCenterIds(u: SessionUser): number[] | null {
   if (isGlobalRole(u.role)) return null;              // super admin, admin, mentor
   if (u.role === "backup_teacher") return u.centerIds; // wherever they are covering
+  if (u.homeCenterId != null && u.extraCenterIds.length > 0)
+    return [u.homeCenterId, ...u.extraCenterIds];
   return u.centerId == null ? [] : [u.centerId];
 }
 
@@ -185,6 +215,7 @@ export async function verifyLogin(email: string, password: string) {
   return {
     uid: row.id, name: row.name, email: row.email, role: row.role,
     centerId: row.center_id, centerName: row.center_name,
+    homeCenterId: row.center_id, extraCenterIds: [],
     centerIds: [...new Set(coverage.map((c) => c.center_id))],
     coveringIds: [...new Set(coverage.map((c) => c.covering_id))],
     isTest: row.is_test,

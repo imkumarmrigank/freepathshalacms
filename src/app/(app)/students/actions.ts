@@ -488,7 +488,8 @@ export async function bulkSetPromotion(_prev: unknown, form: FormData) {
     const missing: string[] = [];
     for (const n of need.values()) {
       const has = await one<{ id: number }>(
-        `SELECT id FROM teacher_classes WHERE session_id = $1 AND class_level_id = $2 AND center_id = $3 LIMIT 1`,
+        `SELECT id FROM teacher_classes WHERE session_id = $1 AND class_level_id = $2
+          AND (center_id = $3 OR user_id IN (SELECT user_id FROM user_centers WHERE center_id = $3)) LIMIT 1`,
         [nextSession.id, n.classId, n.centerId]);
       if (!has) missing.push(n.name);
     }

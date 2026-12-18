@@ -13,6 +13,7 @@ import { getSession } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { ROLE_LABEL } from "@/lib/roles";
 import { overridesForRole } from "@/lib/menu-overrides";
+import { switchCentre } from "./centre-actions";
 import { fmtDate } from "@/lib/format";
 import { dictFor, getLocale, getT } from "@/lib/i18n";
 import { LocaleProvider } from "@/components/LocaleProvider";
@@ -78,6 +79,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       : covering.map((c) => `${c.center_name} · covering ${c.teacher}`).join("  ·  ");
   }
 
+  const myCentres = user.extraCenterIds.length > 0
+    ? await query<{ id: number; name: string }>(
+        "SELECT id, name FROM centers WHERE id = ANY($1::bigint[]) ORDER BY code",
+        [[user.homeCenterId, ...user.extraCenterIds]])
+    : [];
+
   const locale = await getLocale();
   const t = await getT();
 
@@ -137,6 +144,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </span>
           </div>
         </header>
+
+        {myCentres.length > 1 && (
+          <form action={switchCentre}
+            className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] bg-[var(--brand-soft)] px-4 py-2 print:hidden lg:px-8">
+            <span className="text-[13px] font-medium text-[var(--brand)]">{t("Working at")}</span>
+            {myCentres.map((c) => (
+              <button key={c.id} type="submit" name="center_id" value={c.id}
+                aria-pressed={Number(c.id) === user.centerId}
+                className={Number(c.id) === user.centerId ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"}>
+                {c.name}
+              </button>
+            ))}
+          </form>
+        )}
 
         {/* the foot of a phone screen belongs to the dock, so leave room for it */}
         <main className="mx-auto w-full max-w-[1180px] flex-1 px-5 py-6 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:px-8 lg:py-8 lg:pb-8">

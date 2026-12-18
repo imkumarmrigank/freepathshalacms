@@ -152,14 +152,16 @@ export async function saveStaff(_prev: unknown, form: FormData) {
          ...(actor.role === "super_admin" ? [isTest] : []),
          ...(password ? [await hashPassword(password)] : [])],
       );
+      await saveExtraCentres(id, actor, role, centerId, form);
     } else {
-      await query(
+      const added = await one<{ id: number }>(
         `INSERT INTO users (name, email, phone, password_hash, role, center_id,
                             designation, subject, is_test)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
         [name, email, str(form, "phone"), await hashPassword(password!), role, centerId,
          str(form, "designation"), str(form, "subject"), isTest],
       );
+      if (added) await saveExtraCentres(added.id, actor, role, centerId, form);
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Could not save.";
@@ -169,6 +171,27 @@ export async function saveStaff(_prev: unknown, form: FormData) {
   revalidatePath("/manage/staff");
   if (isTest) return { ok: id ? "Test login updated." : "Test login added." };
   return { ok: id ? "Staff member updated." : "Staff member added." };
+}
+
+/**
+ * The further centres a teacher may work at. Only a super admin or admin allots
+ * them; anyone else saving the record leaves them as they are.
+ */
+async function saveExtraCentres(
+  userId: number, actor: { uid: number; role: Role }, role: Role,
+  homeId: number | null, form: FormData,
+) {
+  if (role !== "teacher") {
+    await query("DELETE FROM user_centers WHERE user_id = $1", [userId]);
+    return;
+  }
+  if (!(actor.role === "super_admin" || actor.role === "admin") || !form.has("extra_present")) return;
+  const ids = [...new Set(form.getAll("extra_center_id").map(Number).filter(Boolean))]
+    .filter((c) => c !== homeId);
+  await query("DELETE FROM user_centers WHERE user_id = $1", [userId]);
+  for (const c of ids)
+    await query("INSERT INTO user_centers (user_id, center_id, added_by) VALUES ($1,$2,$3)",
+      [userId, c, actor.uid]);
 }
 
 /* ----------------------------------------------------------------- sessions */

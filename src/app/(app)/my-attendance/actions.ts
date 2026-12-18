@@ -36,7 +36,7 @@ async function rollUpDay(c: PoolClient, attendanceId: number) {
 
 export async function punch(_prev: unknown, form: FormData): Promise<Punch> {
   const user = await requireUser();
-  if (!user.centerId) return { error: "You are not assigned to a centre." };
+  if (!user.homeCenterId) return { error: "You are not assigned to a centre." };
 
   const kind = String(form.get("kind"));           // "in" | "out"
   const lat = Number(form.get("lat"));
@@ -51,7 +51,7 @@ export async function punch(_prev: unknown, form: FormData): Promise<Punch> {
     geofence_radius_m: number;
   }>(
     "SELECT id, name, latitude, longitude, geofence_radius_m FROM centers WHERE id = $1",
-    [user.centerId],
+    [user.homeCenterId],
   );
   if (!center) return { error: "Your centre could not be found." };
 

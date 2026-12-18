@@ -180,7 +180,9 @@ export async function assignFollowUp(_prev: unknown, form: FormData) {
     if (!target) return { error: "That person could not be found." };
     if (!["teacher", "backup_teacher", "center_manager"].includes(target.role))
       return { error: "Follow-ups are assigned to teachers and centre managers." };
-    if (target.center_id !== row.center_id && target.role !== "backup_teacher")
+    if (target.center_id !== row.center_id && target.role !== "backup_teacher"
+      && !(await one("SELECT 1 AS ok FROM user_centers WHERE user_id = $1 AND center_id = $2",
+        [assignee, row.center_id])))
       return { error: "That teacher is at another centre." };
   }
 
