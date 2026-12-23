@@ -9,6 +9,7 @@ import {
   COMMITMENTS, CONCERN_OPTIONS, CONFIDENCE, ENGAGEMENT, FOLLOW_UP_OWNER_OPTIONS,
   NO_COMMITMENT, PARENT_PRESENT, PTM_MODES, followUpDateFor,
 } from "@/lib/ptm-meta";
+import { FLAG_STATUS_LABEL, FLAG_STATUS_TONE } from "@/lib/counselling-meta";
 import { useT } from "@/components/LocaleProvider";
 import { useFollowRedirect } from "@/lib/use-follow-redirect";
 
@@ -27,6 +28,10 @@ type Snapshot = {
            obtained: number; max: number;
            papers: { subject: string; max: number; obtained: number | null; isAbsent: boolean }[] }[];
   overall: { obtained: number; max: number; pct: number | null };
+  openFlag?: {
+    id: number; status: string; urgency: string; reasons: string[];
+    raisedOn: string; raisedByName: string | null;
+  } | null;
 };
 
 /**
@@ -181,6 +186,33 @@ export default function InteractionForm({
                         marked: snap.attendance.marked })}
                 </span>
               </div>
+              {snap.openFlag && (
+                <div className="mt-3 rounded-[9px] border border-[#f5d08a] bg-[#fff8e8] px-3 py-2.5">
+                  <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-[var(--ink)]">{t("Flagged for counselling")}</span>
+                    <Badge tone={FLAG_STATUS_TONE[snap.openFlag.status]}>
+                      {t(FLAG_STATUS_LABEL[snap.openFlag.status] ?? snap.openFlag.status)}
+                    </Badge>
+                    {snap.openFlag.urgency === "high" && <Badge tone="bad">{t("Urgent")}</Badge>}
+                    <Link href="/counselling" className="ml-auto text-[12px] text-[var(--brand)] hover:underline">
+                      {t("Counselling")} →
+                    </Link>
+                  </div>
+                  {snap.openFlag.reasons.length > 0 && (
+                    <ul className="mb-1.5 flex flex-wrap gap-1.5">
+                      {snap.openFlag.reasons.map((r) => (
+                        <li key={r} className="rounded-full bg-white px-2.5 py-0.5 text-[12px] text-[var(--ink)] ring-1 ring-[#f0d8a8]">
+                          {t(r)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="text-[12px] text-[var(--muted)]">
+                    Raised {fmtDate(snap.openFlag.raisedOn)}
+                    {snap.openFlag.raisedByName ? ` by ${snap.openFlag.raisedByName}` : ""}
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </Card>

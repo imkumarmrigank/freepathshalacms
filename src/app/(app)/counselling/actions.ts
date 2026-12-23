@@ -34,7 +34,6 @@ export async function raiseFlag(_prev: unknown, form: FormData) {
   const studentId = Number(form.get("student_id"));
   const reasons = form.getAll("reason").map((v) => String(v))
     .filter((v) => (FLAG_REASONS as readonly string[]).includes(v));
-  const note = str(form, "note");
   const urgency = String(form.get("urgency") ?? "normal") === "high" ? "high" : "normal";
 
   if (reasons.length === 0) return { error: "Pick at least one reason." };
@@ -63,7 +62,7 @@ export async function raiseFlag(_prev: unknown, form: FormData) {
        (student_id, center_id, session_id, class_level_id, reasons, note, urgency, raised_by)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
     [studentId, student.center_id, session?.id ?? null, enrolment?.class_level_id ?? null,
-     reasons, note, urgency, user.uid],
+     reasons, null, urgency, user.uid],
   );
 
   revalidatePath("/counselling");

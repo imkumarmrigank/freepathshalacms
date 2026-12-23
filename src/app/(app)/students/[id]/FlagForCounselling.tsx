@@ -97,10 +97,6 @@ export default function FlagForCounselling({ studentId, flag, canRaise, startOpe
             ))}
           </div>
         </fieldset>
-        <Field label="Anything else the mentor should know">
-          <textarea className="textarea" name="note" rows={3}
-            placeholder="What you have seen, and what you have already tried" />
-        </Field>
         <Field label="Urgency">
           <select className="select" name="urgency" defaultValue="normal">
             <option value="normal">Normal</option>
