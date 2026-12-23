@@ -17,6 +17,8 @@ export const FLAG_REASONS = [
   "Health or nutrition concern",
   "Speech or hearing difficulty",
   "Risk of dropping out",
+  "More talkative",
+  "Relocated",
 ] as const;
 
 export type FlagReason = (typeof FLAG_REASONS)[number];

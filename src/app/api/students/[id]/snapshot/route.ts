@@ -99,6 +99,20 @@ export async function GET(
   const totalObtained = testList.reduce((n, t) => n + t.obtained, 0);
   const totalMax = testList.reduce((n, t) => n + t.max, 0);
 
+  const flag = await one<{
+    id: number; status: string; urgency: string; reasons: string[] | null;
+    raised_on: string; raised_by_name: string | null;
+  }>(
+    `SELECT f.id, f.status, f.urgency, f.reasons, f.raised_on,
+            u.name AS raised_by_name
+       FROM counselling_flags f
+       LEFT JOIN users u ON u.id = f.raised_by
+      WHERE f.student_id = $1 AND f.status <> 'closed'
+      ORDER BY f.raised_on DESC, f.id DESC
+      LIMIT 1`,
+    [studentId],
+  );
+
   return NextResponse.json({
     student: {
       id: student.id,
@@ -124,5 +138,13 @@ export async function GET(
       max: totalMax,
       pct: totalMax > 0 ? percentage(totalObtained, totalMax) : null,
     },
+    openFlag: flag ? {
+      id: flag.id,
+      status: flag.status,
+      urgency: flag.urgency,
+      reasons: Array.isArray(flag.reasons) ? flag.reasons : [],
+      raisedOn: flag.raised_on,
+      raisedByName: flag.raised_by_name,
+    } : null,
   });
 }
