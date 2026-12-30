@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { fmtDate } from "@/lib/format";
-import { grade, orderSubjects, percentage } from "@/lib/exam-meta";
+import { grade, orderSubjects, percentage, usesNewMarking } from "@/lib/exam-meta";
 import type { Paper, TestBlock } from "@/lib/report-card";
 
 const cell = "border border-[#e5e7eb] px-1 py-1";
@@ -107,6 +107,9 @@ export default function ResultsGrid({
   const failed = (p: Paper | undefined) =>
     Boolean(p && p.pass !== null && p.obtained !== null && p.obtained < p.pass);
 
+  const optional = new Set(tests.flatMap((t) => t.papers.filter((p) => p.optional)
+    .map((p) => canon(p.subject).base)));
+
   // The column heads carry the usual maximum — W (20), O (10), T (30). A cell
   // shows only the mark; where its own maximum is not the usual one the
   // maximum is written beside it.
@@ -175,7 +178,7 @@ export default function ResultsGrid({
         <tbody>
           {bases.map((base) => (
             <tr key={base}>
-              <td className={`${cell} whitespace-nowrap`}>{base}</td>
+              <td className={`${cell} whitespace-nowrap`}>{base}{optional.has(base) ? " *" : ""}</td>
               {row.map((sl) => {
                 const { one, w, o } = partsOf(sl.test, base);
                 const u = usualMax(sl.test);
@@ -192,15 +195,19 @@ export default function ResultsGrid({
                 const got = parts.filter((x) => x.obtained !== null);
                 const tobt = got.reduce((n, x) => n + (x.obtained ?? 0), 0);
                 const absentAll = parts.every((x) => x.isAbsent);
+                // a written + oral subject passes or fails on the two together
+                const joint = Boolean(w && o && sl.test && usesNewMarking(sl.test.date));
+                const short_ = joint && got.length === parts.length && parts.every((x) => x.pass !== null)
+                  && tobt < parts.reduce((n, x) => n + x.pass!, 0);
                 return (
                   <Fragment key={sl.key}>
-                    <td className={`${cell} ${left} whitespace-nowrap text-right tabular-nums ${failed(w) ? "text-[var(--bad)]" : ""}`}>
+                    <td className={`${cell} ${left} whitespace-nowrap text-right tabular-nums ${!joint && failed(w) ? "text-[var(--bad)]" : ""}`}>
                       {mark(w, u.W)}
                     </td>
-                    <td className={`${cell} whitespace-nowrap text-right tabular-nums ${failed(o) ? "text-[var(--bad)]" : ""}`}>
+                    <td className={`${cell} whitespace-nowrap text-right tabular-nums ${!joint && failed(o) ? "text-[var(--bad)]" : ""}`}>
                       {mark(o, u.O)}
                     </td>
-                    <td className={`${cell} whitespace-nowrap text-right font-medium tabular-nums ${failed(one) ? "text-[var(--bad)]" : ""}`}>
+                    <td className={`${cell} whitespace-nowrap text-right font-medium tabular-nums ${short_ || failed(one) ? "text-[var(--bad)]" : ""}`}>
                       {absentAll ? "Ab"
                         : got.length
                           ? <>{tobt}</>
@@ -246,6 +253,7 @@ export default function ResultsGrid({
       ))}
       <p className="mb-3 text-[10.5px] text-[var(--muted)]">
         W = Written, O = Oral, T = Total. The number in brackets is the maximum marks for that column.
+        {optional.size > 0 && " * Optional subject, not counted in the total."}
       </p>
     </div>
   );

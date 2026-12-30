@@ -2,7 +2,8 @@ import "server-only";
 import { one, query, tx } from "./db";
 import { currentSession } from "./queries";
 import { today } from "./format";
-import { MONTHS, monthlySubjectsFor, promotionalSubjectsFor } from "./exam-meta";
+import { MONTHS } from "./exam-meta";
+import { classPapers } from "./subject-settings-db";
 
 /**
  * Each month's test is set up for every centre without anyone having to do it.
@@ -50,7 +51,6 @@ async function create(ym: string): Promise<number> {
   const first = `${ym}-01`;
   const next = month === 12 ? `${Number(ym.slice(0, 4)) + 1}-01-01`
     : `${ym.slice(0, 4)}-${String(month + 1).padStart(2, "0")}-01`;
-  const subjectsFor = type === "promotional" ? promotionalSubjectsFor : monthlySubjectsFor;
 
   const [centres, classes] = await Promise.all([
     query<{ id: number }>("SELECT id FROM centers WHERE is_active ORDER BY code"),
@@ -59,6 +59,8 @@ async function create(ym: string): Promise<number> {
         WHERE lower(name) IN ('nursery','kg','class 1','class 2','class 3','class 4')
         ORDER BY sequence`),
   ]);
+
+  const papers = await classPapers(classes, type);
 
   const made = await tx(async (c) => {
     // one run at a time, even across two server processes
@@ -74,12 +76,13 @@ async function create(ym: string): Promise<number> {
     for (const centre of centres) {
       for (const cls of classes) {
         if (already.has(`${centre.id}:${cls.id}`)) continue;
-        for (const paper of subjectsFor(cls.name) ?? []) {
+        for (const paper of papers.get(cls.id) ?? []) {
           await c.query(
             `INSERT INTO exams (title, exam_type, subject, center_id, session_id,
-                class_level_id, exam_date, max_marks, pass_marks, term_label, created_by)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULL,$1,NULL)`,
-            [title, type, paper.subject, centre.id, session.id, cls.id, first, paper.max]);
+                class_level_id, exam_date, max_marks, pass_marks, optional, term_label, created_by)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$1,NULL)`,
+            [title, type, paper.subject, centre.id, session.id, cls.id, first, paper.max,
+             paper.pass, paper.optional ? 1 : 0]);
           n++;
         }
       }

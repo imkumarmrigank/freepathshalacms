@@ -66,7 +66,7 @@ export async function GET(
     exam_date: string; max_marks: string; marks_obtained: string | null; is_absent: boolean;
   }>(
     `SELECT x.title, x.term_label, x.subject, x.exam_type, x.exam_date, x.max_marks,
-            m.marks_obtained, m.is_absent
+            m.marks_obtained, m.is_absent, x.optional
        FROM exam_marks m
        JOIN exams x ON x.id = m.exam_id
       WHERE m.student_id = $1 AND x.session_id = $2
@@ -90,7 +90,9 @@ export async function GET(
     }
     const obtained = m.is_absent || m.marks_obtained === null ? null : Number(m.marks_obtained);
     t.papers.push({ subject: m.subject, max: Number(m.max_marks), obtained, isAbsent: m.is_absent });
-    if (obtained !== null) { t.obtained += obtained; t.max += Number(m.max_marks); }
+    if (obtained !== null && !Number((m as { optional?: number }).optional)) {
+      t.obtained += obtained; t.max += Number(m.max_marks);
+    }
   }
   const testList = [...tests.values()].map((t) => ({
     ...t, pct: t.max > 0 ? percentage(t.obtained, t.max) : null,

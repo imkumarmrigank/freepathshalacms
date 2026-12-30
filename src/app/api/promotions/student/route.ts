@@ -20,10 +20,10 @@ export async function GET(req: Request) {
 
   const marks = await query<{
     exam_type: string; term_label: string | null; title: string; subject: string; exam_date: string;
-    max_marks: string; pass_marks: string | null; marks_obtained: string | null; is_absent: boolean;
+    max_marks: string; pass_marks: string | null; marks_obtained: string | null; is_absent: boolean; optional: number;
   }>(
     `SELECT x.exam_type, x.term_label, x.title, x.subject, x.exam_date::text AS exam_date,
-            x.max_marks, x.pass_marks, m.marks_obtained, m.is_absent
+            x.max_marks, x.pass_marks, m.marks_obtained, m.is_absent, x.optional
        FROM exam_marks m
        JOIN exams x ON x.id = m.exam_id
       WHERE m.student_id = $1 AND x.session_id = $2
@@ -46,7 +46,7 @@ export async function GET(req: Request) {
     const needed = m.pass_marks === null ? max / 3 : Number(m.pass_marks);
     const got = m.is_absent ? null : Number(m.marks_obtained);
     t.papers.push({ subject: m.subject, obtained: got, max, needed: round(needed) });
-    t.obtained += got ?? 0; t.max += max; t.needed += needed;
+    if (!Number(m.optional)) { t.obtained += got ?? 0; t.max += max; t.needed += needed; }
   }
   return NextResponse.json(
     { tests: [...tests.values()].map((t) => ({ ...t, obtained: round(t.obtained), needed: round(t.needed) })) },

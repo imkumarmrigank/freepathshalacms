@@ -164,6 +164,7 @@ const TREE: TreeNode[] = [
           { href: "/manage/holidays", label: "Holidays",
             roles: ["super_admin", "admin", "mentor"] },
           { href: "/manage/syllabus", label: "Syllabus", roles: ["super_admin", "admin"] },
+          { href: "/manage/subject-marks", label: "Subjects and marks", roles: ["super_admin", "admin"] },
           { href: "/manage/manual", label: "Training manuals", roles: ["super_admin", "admin"] },
           { href: "/manage/menu-access", label: "Menu access", roles: ["super_admin"] },
         ],

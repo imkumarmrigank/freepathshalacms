@@ -149,7 +149,7 @@ export default async function StudentPage({
                 sum(CASE WHEN m.is_absent THEN 0 ELSE COALESCE(m.marks_obtained, 0) END) AS obtained,
                 sum(x.max_marks) AS max
            FROM exam_marks m JOIN exams x ON x.id = m.exam_id
-          WHERE m.student_id = $1 AND x.session_id = $2 AND x.exam_type <> 'monthly'
+          WHERE m.student_id = $1 AND x.session_id = $2 AND x.exam_type <> 'monthly' AND NOT x.optional
             AND (m.marks_obtained IS NOT NULL OR m.is_absent)
           GROUP BY COALESCE(x.term_label, x.title) ORDER BY d`, [sid, sess]),
       one<{ obtained: string | null; max: string | null; pass: string | null; papers: string }>(
@@ -157,7 +157,7 @@ export default async function StudentPage({
                 sum(x.max_marks) AS max, sum(COALESCE(x.pass_marks, x.max_marks / 3.0)) AS pass,
                 count(*) AS papers
            FROM exam_marks m JOIN exams x ON x.id = m.exam_id
-          WHERE m.student_id = $1 AND x.session_id = $2
+          WHERE m.student_id = $1 AND x.session_id = $2 AND NOT x.optional
             AND (m.marks_obtained IS NOT NULL OR m.is_absent)`, [sid, sess]),
       one<{ n: string }>(
         "SELECT count(*) AS n FROM counselling_flags WHERE student_id = $1 AND session_id = $2", [sid, sess]),

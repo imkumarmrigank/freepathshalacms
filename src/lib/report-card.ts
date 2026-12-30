@@ -9,6 +9,8 @@ export type Paper = {
   obtained: number | null;
   isAbsent: boolean;
   pass: number | null;
+  /** shown on the card, left out of totals */
+  optional?: boolean;
 };
 
 export type TestBlock = {
@@ -81,11 +83,11 @@ export async function loadReportCard(
 
   const marks = await query<{
     title: string; subject: string; exam_type: string; exam_date: string;
-    term_label: string | null; max_marks: string; pass_marks: string | null;
+    term_label: string | null; max_marks: string; pass_marks: string | null; optional: number;
     marks_obtained: string | null; is_absent: boolean;
   }>(
     `SELECT x.title, x.subject, x.exam_type, x.exam_date, x.term_label,
-            x.max_marks, x.pass_marks,
+            x.max_marks, x.pass_marks, x.optional,
             m.marks_obtained, COALESCE(m.is_absent, FALSE) AS is_absent
        FROM exams x
        LEFT JOIN exam_marks m ON m.exam_id = x.id AND m.student_id = $1
@@ -130,6 +132,7 @@ export async function loadReportCard(
     const paper: Paper = {
       subject: m.subject, max: Number(m.max_marks), obtained,
       isAbsent: m.is_absent, pass: m.pass_marks === null ? null : Number(m.pass_marks),
+      optional: Boolean(Number(m.optional)),
     };
     if (isCoScholastic(m.subject)) {
       t.co.push(paper);
@@ -139,8 +142,11 @@ export async function loadReportCard(
       // not, so the Max column on the card adds up to the figure beneath it.
       // Totalling only the graded papers made a test out of 70 report itself as
       // out of 40, and turned 14 marks into 35% instead of 20%.
-      t.max += Number(m.max_marks);
-      if (obtained !== null) { t.obtained += obtained; t.graded += 1; }
+      // an optional subject is shown but never counted
+      if (!paper.optional) {
+        t.max += Number(m.max_marks);
+        if (obtained !== null) { t.obtained += obtained; t.graded += 1; }
+      }
     }
     if (m.exam_date < t.date) t.date = m.exam_date;
   }
@@ -216,6 +222,7 @@ export async function classProgress(
                 count(DISTINCT (x.exam_type, COALESCE(x.term_label, x.title))) AS tests
            FROM exam_marks em
            JOIN exams x ON x.id = em.exam_id
+          WHERE NOT x.optional
           GROUP BY em.student_id, x.session_id
        ) m ON m.student_id = s.id AND m.session_id = e.session_id
       WHERE e.session_id = $1 AND ${onRoll(past)} ${where}

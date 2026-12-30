@@ -6,7 +6,8 @@ import { requireUser, canTouchCenter, effectiveTeacherIds } from "@/lib/auth";
 import { one, query, tx } from "@/lib/db";
 import { currentSession } from "@/lib/queries";
 import { can, isGlobalRole, isTeaching } from "@/lib/roles";
-import { isMonth, isSettableExamType, monthlySubjectsFor, promotionalSubjectsFor } from "@/lib/exam-meta";
+import { isMonth, isSettableExamType } from "@/lib/exam-meta";
+import { classPapers } from "@/lib/subject-settings-db";
 import { partnerOf } from "@/lib/exam-pair";
 import { isCentreType } from "@/lib/centre-meta";
 import { humanError } from "@/lib/human-error";
@@ -366,19 +367,19 @@ export async function createMonthlyExams(_prev: unknown, form: FormData) {
   );
   if (classes.length === 0) return { error: "Template classes (Nursery–Class 4) not found." };
 
+  const papers = await classPapers(classes, "monthly");
+
   try {
     await tx(async (c) => {
       for (const centre of centers) {
         for (const cls of classes) {
-          const subjects = monthlySubjectsFor(cls.name);
-          if (!subjects) continue;
-          for (const paper of subjects) {
+          for (const paper of papers.get(cls.id) ?? []) {
             await c.query(
               `INSERT INTO exams (title, exam_type, subject, center_id, session_id,
-                  class_level_id, exam_date, max_marks, pass_marks, term_label, created_by)
-               VALUES ($1,'monthly',$2,$3,$4,$5,$6,$7,NULL,$1,$8)`,
+                  class_level_id, exam_date, max_marks, pass_marks, optional, term_label, created_by)
+               VALUES ($1,'monthly',$2,$3,$4,$5,$6,$7,$8,$9,$1,$10)`,
               [title, paper.subject, centre.id, session.id, cls.id,
-               examDate, paper.max, user.uid],
+               examDate, paper.max, paper.pass, paper.optional ? 1 : 0, user.uid],
             );
           }
         }
@@ -420,19 +421,19 @@ export async function createPromotionalExams(_prev: unknown, form: FormData) {
   );
   if (classes.length === 0) return { error: "Template classes (Nursery–Class 4) not found." };
 
+  const papers = await classPapers(classes, "promotional");
+
   try {
     await tx(async (c) => {
       for (const centre of centers) {
         for (const cls of classes) {
-          const subjects = promotionalSubjectsFor(cls.name);
-          if (!subjects) continue;
-          for (const paper of subjects) {
+          for (const paper of papers.get(cls.id) ?? []) {
             await c.query(
               `INSERT INTO exams (title, exam_type, subject, center_id, session_id,
-                  class_level_id, exam_date, max_marks, pass_marks, term_label, created_by)
-               VALUES ($1,'promotional',$2,$3,$4,$5,$6,$7,NULL,$1,$8)`,
+                  class_level_id, exam_date, max_marks, pass_marks, optional, term_label, created_by)
+               VALUES ($1,'promotional',$2,$3,$4,$5,$6,$7,$8,$9,$1,$10)`,
               [title, paper.subject, centre.id, session.id, cls.id,
-               examDate, paper.max, user.uid],
+               examDate, paper.max, paper.pass, paper.optional ? 1 : 0, user.uid],
             );
           }
         }

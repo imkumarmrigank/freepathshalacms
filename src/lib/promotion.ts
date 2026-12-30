@@ -39,7 +39,7 @@ export async function resultsForSession(
             sum(COALESCE(x.pass_marks, x.max_marks * $2))    AS pass_mark
        FROM exam_marks m
        JOIN exams x ON x.id = m.exam_id
-      WHERE x.session_id = $1
+      WHERE x.session_id = $1 AND NOT x.optional
         AND (m.marks_obtained IS NOT NULL OR m.is_absent)
         ${centerId ? "AND x.center_id = $3" : ""}
       GROUP BY m.student_id`,

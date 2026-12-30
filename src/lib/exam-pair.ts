@@ -16,8 +16,8 @@ export async function partnerOf(examId: number) {
   const other = exam && partnerSubject(exam.subject);
   // tests before January 2027 are entered and reported as they always were
   if (!exam || !other || !usesNewMarking(exam.exam_date)) return null;
-  return one<{ id: number; subject: string; max_marks: string; status: string }>(
-    `SELECT id, subject, max_marks, status FROM exams
+  return one<{ id: number; subject: string; max_marks: string; pass_marks: string | null; status: string }>(
+    `SELECT id, subject, max_marks, pass_marks, status FROM exams
       WHERE id <> $1 AND session_id = $2 AND center_id = $3 AND class_level_id = $4
         AND exam_type = $5 AND COALESCE(term_label, title) = $6 AND lower(subject) = lower($7)
       ORDER BY id LIMIT 1`,

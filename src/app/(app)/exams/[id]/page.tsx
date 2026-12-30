@@ -100,7 +100,9 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
   ) : [];
 
   const max = pair ? pair.writtenMax + pair.oralMax : Number(exam.max_marks);
-  const pass = pair || exam.pass_marks === null ? null : Number(exam.pass_marks);
+  // the two halves of a subject carry its one pass mark between them
+  const passes = pair ? [exam.pass_marks, partner!.pass_marks] : [exam.pass_marks];
+  const pass = passes.some((p) => p === null) ? null : passes.reduce((n, p) => n + Number(p), 0);
   const scored = pair
     ? pairRows.filter((r) => !r.is_absent && (r.written !== null || r.oral !== null))
         .map((r) => Number(r.written ?? 0) + Number(r.oral ?? 0))

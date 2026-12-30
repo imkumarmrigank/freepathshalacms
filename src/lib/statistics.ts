@@ -160,7 +160,7 @@ export async function strugglingStudents(
               sum(COALESCE(x.pass_marks, x.max_marks / 3.0)) AS pass_mark
          FROM exam_marks m
          JOIN exams x ON x.id = m.exam_id
-        WHERE x.session_id = $1 AND (m.marks_obtained IS NOT NULL OR m.is_absent)
+        WHERE x.session_id = $1 AND NOT x.optional AND (m.marks_obtained IS NOT NULL OR m.is_absent)
         GROUP BY m.student_id
      )
      SELECT s.id,
