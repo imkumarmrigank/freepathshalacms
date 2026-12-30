@@ -13,6 +13,7 @@ import SiblingMark from "@/components/SiblingMark";
 import TransportMark from "@/components/TransportMark";
 import { useT } from "@/components/LocaleProvider";
 import RecoveredMark from "@/components/Recovered";
+import { fmtDate } from "@/lib/format";
 
 export type Row = {
   enrollment_id: number; student_id: number; enrollment_no: string;
@@ -20,6 +21,8 @@ export type Row = {
   section: string | null;
   status: string | null;
   reason: string | null;
+  /** A planned absence covering this date, noted ahead on the child's page. */
+  planned_reason: string | null; planned_until: string | null;
   flag_status: string | null; flag_urgency: string | null; flag_on: string | null;
   sibling_count: number; sibling_names: string | null; transport_mode: string | null;
 };
@@ -73,7 +76,10 @@ export default function AttendanceSheet({
   /** Changing the mark to one with a different list of reasons clears the old choice. */
   const mark = (id: number, value: string) => {
     setMarks((m) => ({ ...m, [id]: value }));
-    setReasons((r) => (reasonsFor(value).includes(r[id]) ? r : { ...r, [id]: "" }));
+    // an absence that was noted ahead starts with that same reason chosen
+    const planned = saved[id]?.planned_reason ?? "";
+    setReasons((r) => (reasonsFor(value).includes(r[id]) ? r
+      : { ...r, [id]: reasonsFor(value).includes(planned) ? planned : "" }));
   };
 
   /** A reason is owed when absent or leave was set now, not merely left as saved. */
@@ -205,6 +211,12 @@ export default function AttendanceSheet({
                         &#9873;
                       </Link>
                     </div>
+                    {r.planned_reason && (
+                      <div className="mt-1 text-[12px] text-[#b45309]">
+                        {t("Planned absence")}: {t(r.planned_reason)}
+                        {r.planned_until && <> · {t("until")} {fmtDate(r.planned_until)}</>}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <input type="hidden" name={`st_${r.enrollment_id}`} value={marks[r.enrollment_id]} />

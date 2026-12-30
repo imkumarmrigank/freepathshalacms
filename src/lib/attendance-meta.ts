@@ -33,9 +33,25 @@ export const ABSENT_REASONS = [
   "Parents allowed it",
   "Siblings responsibility",
   "Visiting Hometown",
+  "Marriage",
+  "Festival",
+  "Family emergency",
   "Need Followup",
   "Parents not aware",
   "Drop",
+] as const;
+
+/**
+ * Why a child is expected to be away, noted ahead of time. Every one of these is
+ * also an absence reason, so the register can carry the same words.
+ */
+export const PLANNED_ABSENCE_REASONS = [
+  "Visiting Hometown",
+  "Marriage",
+  "Festival",
+  "Sick",
+  "Family emergency",
+  "Parents allowed it",
 ] as const;
 
 /** Why a child was on leave. */

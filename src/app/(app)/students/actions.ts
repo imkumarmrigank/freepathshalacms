@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { today } from "@/lib/format";
 import { redirect } from "next/navigation";
+import { PLANNED_ABSENCE_REASONS } from "@/lib/attendance-meta";
 import { requireUser, canTouchCenter, effectiveTeacherIds } from "@/lib/auth";
 import { tx, query, one } from "@/lib/db";
 import { nextEnrollmentNo } from "@/lib/enrollment";
@@ -583,7 +584,8 @@ export async function addAbsenceNote(_prev: unknown, form: FormData) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end))
     return { error: "Those dates are not valid." };
   if (end < start) return { error: "The last day cannot be before the first day." };
-  if (!reason) return { error: "Say why the child will be away." };
+  if (!(PLANNED_ABSENCE_REASONS as readonly string[]).includes(reason ?? ""))
+    return { error: "Choose why the child will be away." };
   const denied = await canWorkOnChild(user, studentId);
   if (denied) return { error: denied };
 

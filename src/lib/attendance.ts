@@ -2,6 +2,7 @@ import "server-only";
 import { one, query } from "./db";
 import { today } from "./format";
 import { currentSession } from "./queries";
+import { PLANNED_ABSENCE_REASONS } from "./attendance-meta";
 import { WEEK_OFF_KEY, parseWeekOff, isWeekOff } from "./week";
 
 /** Statuses a teacher may only award on the day itself. */
@@ -77,9 +78,15 @@ export async function closeRegisterUpToYesterday(): Promise<number> {
       const rows = await query<{ id: number }>(
         `INSERT INTO student_attendance
            (student_id, enrollment_id, session_id, class_level_id, center_id,
-            att_date, status, remarks)
+            att_date, status, remarks, reason)
          SELECT e.student_id, e.id, e.session_id, e.class_level_id, e.center_id,
-                $1::date, 'absent', $2
+                $1::date, 'absent', $2,
+                -- an absence that was noted ahead carries its reason
+                (SELECT n.reason FROM student_absence_notes n
+                  WHERE n.student_id = e.student_id AND n.cancelled_at IS NULL
+                    AND $1::date BETWEEN n.start_date AND n.end_date
+                    AND n.reason = ANY($3::text[])
+                  ORDER BY n.id DESC LIMIT 1)
            FROM enrollments e
            JOIN students s ON s.id = e.student_id
            JOIN academic_sessions a ON a.id = e.session_id
@@ -101,7 +108,7 @@ export async function closeRegisterUpToYesterday(): Promise<number> {
                     WHERE x.event_id = ce.id AND x.center_id = e.center_id))
          ON CONFLICT (student_id, att_date) DO NOTHING
          RETURNING id`,
-        [day, AUTO_ABSENT_REMARK],
+        [day, AUTO_ABSENT_REMARK, PLANNED_ABSENCE_REASONS],
       );
       filled += rows.length;
     }

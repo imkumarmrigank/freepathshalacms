@@ -943,7 +943,7 @@ CREATE TABLE `student_attendance` (
   KEY `idx_satt_class_date` (`session_id`, `class_level_id`, `att_date`),
   KEY `idx_satt_date` (`att_date`),
   KEY `idx_satt_reason` (`center_id`, `reason`),
-  CONSTRAINT `student_attendance_reason_check` CHECK (((reason IS NULL) OR ((status = 'absent') AND (reason IN ('Sick', 'Didn''t wake up', 'Distance issue', 'Parents allowed it', 'Siblings responsibility', 'Visiting Hometown', 'Need Followup', 'Parents not aware', 'Drop'))) OR ((status = 'leave') AND (reason IN ('Approved leave', 'Festival', 'Marriage'))))),
+  CONSTRAINT `student_attendance_reason_check` CHECK (((reason IS NULL) OR ((status = 'absent') AND (reason IN ('Sick', 'Didn''t wake up', 'Distance issue', 'Parents allowed it', 'Siblings responsibility', 'Visiting Hometown', 'Need Followup', 'Parents not aware', 'Drop', 'Marriage', 'Festival', 'Family emergency'))) OR ((status = 'leave') AND (reason IN ('Approved leave', 'Festival', 'Marriage'))))),
   CONSTRAINT `student_attendance_status_check` CHECK ((status IN ('present', 'absent', 'late', 'half_day', 'leave', 'holiday')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 

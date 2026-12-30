@@ -4,6 +4,7 @@ import { addAbsenceNote, cancelAbsenceNote } from "../actions";
 import { Card } from "@/components/ui";
 import { FormMessage, Submit } from "@/components/form";
 import { fmtDate, today } from "@/lib/format";
+import { PLANNED_ABSENCE_REASONS } from "@/lib/attendance-meta";
 
 export type AbsenceNote = {
   id: number; start_date: string; end_date: string; reason: string;
@@ -60,7 +61,13 @@ export default function AbsenceCard({
             <label><span className="mb-1 block text-[12px] text-[var(--muted)]">Last day away</span>
               <input className="input" type="date" name="end_date" required /></label>
           </div>
-          <input className="input" name="reason" required placeholder="Why — e.g. gone to the village for a wedding" />
+          <label className="block">
+            <span className="mb-1 block text-[12px] text-[var(--muted)]">Why</span>
+            <select className="select" name="reason" required defaultValue="">
+              <option value="" disabled>Choose a reason…</option>
+              {PLANNED_ABSENCE_REASONS.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>
           <Submit>Save planned absence</Submit>
         </form>
       )}

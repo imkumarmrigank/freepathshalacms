@@ -51,6 +51,14 @@ export default async function AttendancePage({
       `SELECT e.id AS enrollment_id, s.id AS student_id, s.enrollment_no,
               s.first_name, s.last_name, s.transport_mode, e.roll_no, e.section, a.status, a.reason,
               cf.status AS flag_status, cf.urgency AS flag_urgency, cf.raised_on AS flag_on,
+              (SELECT n.reason FROM student_absence_notes n
+                WHERE n.student_id = s.id AND n.cancelled_at IS NULL
+                  AND $4::date BETWEEN n.start_date AND n.end_date
+                ORDER BY n.id DESC LIMIT 1) AS planned_reason,
+              (SELECT n.end_date FROM student_absence_notes n
+                WHERE n.student_id = s.id AND n.cancelled_at IS NULL
+                  AND $4::date BETWEEN n.start_date AND n.end_date
+                ORDER BY n.id DESC LIMIT 1) AS planned_until,
               ${SIBLING_COLS}
          FROM enrollments e
          JOIN students s ON s.id = e.student_id
