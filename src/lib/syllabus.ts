@@ -31,6 +31,8 @@ export type Item = {
   /** only when centerId supplied */
   done: boolean;
   done_on: string | null;
+  /** when it is to be finished, from the term dates */
+  due?: string;
 };
 
 export type CentreProgress = {

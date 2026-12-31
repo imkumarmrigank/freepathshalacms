@@ -3,7 +3,7 @@ import { useActionState, useState, useTransition } from "react";
 import { Card, Field } from "@/components/ui";
 import { FormMessage, Submit } from "@/components/form";
 import { markMonth, tickItem } from "../actions";
-import { today } from "@/lib/format";
+import { fmtDate, today } from "@/lib/format";
 import type { Item } from "@/lib/syllabus";
 
 /**
@@ -79,6 +79,7 @@ export default function MonthWork({
             <span className={`text-[13.5px] leading-relaxed ${
               ticked[i.id] ? "text-[var(--muted)] line-through" : ""}`}>
               {i.text}
+              {i.due && <span className="block text-[12px] text-[var(--muted)]">by {fmtDate(i.due)}</span>}
             </span>
           </label>
         </li>

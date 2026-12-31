@@ -84,6 +84,7 @@ const MENU: Node[] = [
     label: "Teaching", icon: IconBook, children: [
       { href: "/timetable", label: "Timetable", feature: "timetable" },
       { href: "/syllabus", label: "Syllabus", feature: "syllabus" },
+      { href: "/syllabus/progress", label: "Syllabus progress", roles: ["super_admin", "admin"] },
       { href: "/teaching-plans", label: "Teaching plans", feature: "teachingPlans" },
       { href: "/exams", label: "Tests & marks", feature: "exams" },
       { href: "/my-day", label: "My day book",

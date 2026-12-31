@@ -9,6 +9,8 @@ import { termsFor } from "@/lib/term-dates-db";
 import { labelsFor } from "@/lib/term-calendar";
 import { currentSession } from "@/lib/queries";
 import MonthWork from "./MonthWork";
+import { myClasses } from "../TeacherPlan";
+import { syllabusPlan } from "@/lib/syllabus-plan";
 
 export const metadata = { title: "Syllabus month · Pehchaan" };
 
@@ -32,28 +34,30 @@ export default async function SyllabusUnitPage({
   if (centerId && !canTouchCenter(user, centerId))
     return <Alert kind="bad">That centre is not yours.</Alert>;
 
-  const [items, progress, session] = await Promise.all([
+  const [plain, progress, session] = await Promise.all([
     itemsFor(unit.id, centerId),
     centerId ? progressFor(unit.id, centerId) : Promise.resolve(null),
     currentSession(),
   ]);
 
+  // the finish-by date of each line, for this year's syllabus
+  const plan = session && Number(unit.session_id) === Number(session.id)
+    ? await syllabusPlan(session, [unit.class_level_id]) : null;
+  const due = new Map((plan?.lines ?? []).map((l) => [Number(l.id), l.due]));
+  const items = plain.map((i) => ({ ...i, due: due.get(Number(i.id)) }));
+
+  // a teacher ticks only a class allotted to them
+  const allotted = !isTeaching(user.role)
+    || (await myClasses(user, unit.session_id)).some((c) => Number(c.id) === Number(unit.class_level_id));
+
   const done = items.filter((i) => i.done_on).length;
-  const mayMark = Boolean(centerId)
+  const mayMark = Boolean(centerId) && allotted
     && (canMarkSyllabus(user.role) || canEditSyllabus(user.role));
 
   const calendar = session ? await termsFor(session) : null;
 
-  // For teachers, show items grouped by week; highlight current week if viewing the active month
-  const currentWeekNo = isTeaching(user.role)
-    ? (() => {
-        if (!session) return 0;
-        const pos = calendar!.position;
-        return pos.phase === "teaching" && pos.term === unit.term_no && pos.monthNo === unit.month_no
-          ? pos.weekNo
-          : 0; // 0 = group by week but no week highlighted
-      })()
-    : undefined; // undefined = flat list (admin/manager view)
+  // teachers see the lines grouped by the week they were written for
+  const currentWeekNo = isTeaching(user.role) ? 0 : undefined;
 
   return (
     <>
@@ -71,6 +75,12 @@ export default async function SyllabusUnitPage({
           <div className="label-cap mb-1">By the end of this month</div>
           <p className="text-[14px] leading-relaxed">{unit.outcome}</p>
         </Card>
+      )}
+
+      {!allotted && (
+        <div className="mt-4">
+          <Alert kind="info">This class is not allotted to you, so you can read it but not tick it.</Alert>
+        </div>
       )}
 
       {!centerId ? (

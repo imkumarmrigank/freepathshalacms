@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { requireFeature, effectiveTeacherIds } from "@/lib/auth";
+import TeacherPlan from "../syllabus/TeacherPlan";
+import { requireFeature } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { centersForUser, currentSession, listClasses, resolveCenterId } from "@/lib/queries";
 import { Alert, Badge, Card, Empty, Meter, PageHeader } from "@/components/ui";
@@ -8,9 +9,7 @@ import Pager from "@/components/Pager";
 import { pageFrom, pageWindow, totalOf } from "@/lib/paginate";
 import { fmtDate } from "@/lib/format";
 import { isGlobalRole, isTeaching } from "@/lib/roles";
-import { itemsFor, weekProgressFor } from "@/lib/syllabus";
 import { termsFor } from "@/lib/term-dates-db";
-import WeeklyWork from "./WeeklyWork";
 
 export default async function TeachingPlansPage({
   searchParams,
@@ -58,54 +57,12 @@ export default async function TeachingPlansPage({
   const totalPlans = totalOf(plans);
   const planWin = pageWindow(pg, plans.length, totalPlans);
 
-  // ── Weekly syllabus section (teachers only, at their centre) ──
-  type ActiveUnit = {
-    id: number; subject: string; term_no: number; month_no: number; heading: string | null;
-    class_name: string; class_level_id: number;
-  };
-  let weeklySections: {
-    unit: ActiveUnit;
-    weekNo: number;
-    items: Awaited<ReturnType<typeof itemsFor>>;
-    weekRemarks: Awaited<ReturnType<typeof weekProgressFor>>;
-  }[] = [];
-
   const calendar = await termsFor(session);
   const pos = calendar.position;
   const isTeaching_ = pos.phase === "teaching";
   const curTerm  = isTeaching_ ? pos.term    : 0;
   const curMonth = isTeaching_ ? pos.monthNo : 0;
   const curWeek  = isTeaching_ ? pos.weekNo  : 0;
-
-  if (isTeaching(user.role) && user.centerId && isTeaching_) {
-    const teacherClassIds = await query<{ id: number }>(
-      `SELECT DISTINCT cl.id FROM teacher_classes tc
-         JOIN class_levels cl ON cl.id = tc.class_level_id
-        WHERE tc.user_id = ANY($1::bigint[]) AND tc.session_id = $2`,
-      [effectiveTeacherIds(user), session.id],
-    );
-    const classIds = teacherClassIds.map((r) => r.id);
-
-    if (classIds.length > 0) {
-      const units = await query<ActiveUnit>(`
-        SELECT u.id, u.subject, u.term_no, u.month_no, u.heading, cl.name AS class_name, u.class_level_id
-        FROM syllabus_units u
-        JOIN class_levels cl ON cl.id = u.class_level_id
-        WHERE u.session_id = $1 AND u.class_level_id = ANY($2::int[])
-          AND u.term_no = $3 AND u.month_no = $4
-        ORDER BY cl.sequence, u.subject
-      `, [session.id, classIds, curTerm, curMonth]);
-
-      weeklySections = await Promise.all(
-        units.map(async (u) => ({
-          unit: u,
-          weekNo: curWeek,
-          items: await itemsFor(u.id, user.centerId!),
-          weekRemarks: await weekProgressFor(u.id, user.centerId!),
-        })),
-      );
-    }
-  }
 
   return (
     <>
@@ -120,62 +77,8 @@ export default async function TeachingPlansPage({
           : `Plans across ${centerId ? user.centerName ?? "this centre" : "all centres"} · ${session.name}`}
       />
 
-      {/* ── Current week's syllabus for teachers ── */}
-      {weeklySections.length > 0 && (
-        <section className="mt-4">
-          <h2 className="mb-2 text-[15px] font-semibold">
-            This week's syllabus — Term {curTerm} · {calendar.months[curTerm]?.[curMonth] ?? `Month ${curMonth}`}, Week {curWeek}
-          </h2>
-          <p className="mb-4 text-[13px] text-[var(--muted)]">
-            Tick each topic as you teach it. Add remarks at the end of the week.
-            Only your centre's progress is saved here.
-          </p>
-          {weeklySections.map(({ unit, weekNo, items, weekRemarks }) => {
-            const weekItems = items.filter((i) => i.week_no === weekNo);
-            if (weekItems.length === 0) return null;
-            const existingRemark = weekRemarks.find((r) => r.week_no === weekNo) ?? null;
-            return (
-              <div key={unit.id} className="mb-6">
-                <WeeklyWork
-                  unitId={unit.id}
-                  centerId={user.centerId!}
-                  weekNo={weekNo}
-                  items={items}
-                  subject={unit.subject}
-                  termNo={unit.term_no}
-                  monthNo={unit.month_no}
-                  monthLabel={calendar.months[unit.term_no]?.[unit.month_no] ?? `Month ${unit.month_no}`}
-                  className={unit.class_name}
-                  existingRemarks={existingRemark}
-                />
-                <div className="mt-1 text-right">
-                  <Link
-                    href={`/syllabus/${unit.id}?center=${user.centerId}`}
-                    className="text-[12px] text-[var(--brand)] underline-offset-2 hover:underline"
-                  >
-                    Full month view →
-                  </Link>
-                </div>
-              </div>
-            );
-          })}
-          {weeklySections.every(({ items, weekNo }) => items.filter(i => i.week_no === weekNo).length === 0) && (
-            <div className="mb-4">
-              <Alert kind="info">
-                No syllabus items set for this week. The administrator may still be adding content.
-              </Alert>
-            </div>
-          )}
-        </section>
-      )}
-
-      {isTeaching(user.role) && weeklySections.length === 0 && user.centerId && (
-        <div className="mt-4 mb-6">
-          <Alert kind="info">
-            No syllabus has been set for your class yet. The administrator will add it shortly.
-          </Alert>
-        </div>
-      )}
+      {/* ── The syllabus due now, for teachers ── */}
+      {isTeaching(user.role) && <TeacherPlan user={user} session={session} />}
 
       {/* ── Teaching plans list ── */}
       <Filters

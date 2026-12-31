@@ -1,9 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireUser, canTouchCenter } from "@/lib/auth";
+import { requireUser, canTouchCenter, effectiveTeacherIds } from "@/lib/auth";
 import { one, query } from "@/lib/db";
 import { today } from "@/lib/format";
-import { canEditSyllabus, canMarkSyllabus } from "@/lib/roles";
+import { canEditSyllabus, canMarkSyllabus, isTeaching } from "@/lib/roles";
 
 const str = (f: FormData, k: string) => {
   const v = String(f.get(k) ?? "").trim();
@@ -18,6 +18,17 @@ async function centreFor(form: FormData, user: Awaited<ReturnType<typeof require
   return canTouchCenter(user, centerId) ? centerId : null;
 }
 
+/** A teacher records progress only for a class allotted to them. */
+async function notMyClass(user: Awaited<ReturnType<typeof requireUser>>, unitId: number) {
+  if (!isTeaching(user.role)) return null;
+  const allotted = await one<{ id: number }>(
+    `SELECT tc.id FROM syllabus_units u
+       JOIN teacher_classes tc ON tc.class_level_id = u.class_level_id AND tc.session_id = u.session_id
+      WHERE u.id = $1 AND tc.user_id = ANY($2::bigint[]) LIMIT 1`,
+    [unitId, effectiveTeacherIds(user)]);
+  return allotted ? null : "You are not allotted to this class. Ask your centre manager.";
+}
+
 /* ------------------------------------------------- what a centre has taught */
 
 /** A teacher ticking one line of the month off. */
@@ -30,6 +41,11 @@ export async function tickItem(_prev: unknown, form: FormData) {
   const on = String(form.get("done") ?? "") === "1";
   const centerId = await centreFor(form, user);
   if (!itemId || !centerId) return { error: "Which line, and for which centre?" };
+  const unit = await one<{ unit_id: number }>(
+    "SELECT unit_id FROM syllabus_items WHERE id = $1", [itemId]);
+  if (!unit) return { error: "That line is no longer in the syllabus." };
+  const denied = await notMyClass(user, unit.unit_id);
+  if (denied) return { error: denied };
 
   if (on) {
     await query(
@@ -43,9 +59,7 @@ export async function tickItem(_prev: unknown, form: FormData) {
       [itemId, centerId]);
   }
 
-  const unit = await one<{ unit_id: number }>(
-    "SELECT unit_id FROM syllabus_items WHERE id = $1", [itemId]);
-  if (unit) revalidatePath(`/syllabus/${unit.unit_id}`);
+  revalidatePath(`/syllabus/${unit.unit_id}`);
   revalidatePath("/teaching-plans");
   return { ok: "Saved." };
 }
@@ -62,6 +76,8 @@ export async function markMonth(_prev: unknown, form: FormData) {
   if (!unitId || !centerId) return { error: "Which month, and for which centre?" };
   if (!["not_started", "in_progress", "completed"].includes(status))
     return { error: "Pick where this month stands." };
+  const denied = await notMyClass(user, unitId);
+  if (denied) return { error: denied };
 
   await query(
     `INSERT INTO syllabus_progress
@@ -79,29 +95,6 @@ export async function markMonth(_prev: unknown, form: FormData) {
   return { ok: status === "completed" ? "Marked complete." : "Saved." };
 }
 
-/** Save week-level remarks for a teacher's centre. */
-export async function saveWeekRemarks(_prev: unknown, form: FormData) {
-  const user = await requireUser();
-  if (!canMarkSyllabus(user.role) && !canEditSyllabus(user.role))
-    return { error: "Only the centre's own staff record progress." };
-
-  const unitId = Number(form.get("unit_id"));
-  const weekNo = Number(form.get("week_no"));
-  const centerId = await centreFor(form, user);
-  if (!unitId || !weekNo || !centerId) return { error: "Missing unit, week or centre." };
-
-  await query(
-    `INSERT INTO syllabus_week_progress
-       (unit_id, center_id, week_no, remarks, marked_by, updated_at)
-     VALUES ($1,$2,$3,$4,$5,now())
-     ON CONFLICT (unit_id, center_id, week_no) DO UPDATE
-       SET remarks = EXCLUDED.remarks, marked_by = EXCLUDED.marked_by, updated_at = now()`,
-    [unitId, centerId, weekNo, str(form, "remarks"), user.uid]);
-
-  revalidatePath("/teaching-plans");
-  revalidatePath(`/syllabus/${unitId}`);
-  return { ok: "Saved." };
-}
 
 /* --------------------------------------------------- setting the syllabus */
 

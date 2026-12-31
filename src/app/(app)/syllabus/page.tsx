@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { isTeaching } from "@/lib/roles";
+import TeacherPlan, { myClasses } from "./TeacherPlan";
 import { requireFeature } from "@/lib/auth";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
 import Filters from "@/components/Filters";
@@ -29,7 +31,9 @@ export default async function SyllabusPage({
   if (!session) return <Alert kind="warn">No academic session is open.</Alert>;
 
   const centerId = resolveCenterId(user, sp.center);
-  const classId = Number(sp.class) || classes[0]?.id;
+  // a teacher lands on their own class
+  const own = isTeaching(user.role) ? await myClasses(user, session.id) : [];
+  const classId = Number(sp.class) || own[0]?.id || classes[0]?.id;
   if (!classId) return <Alert kind="warn">No classes are set up yet.</Alert>;
 
   const subjects = await subjectsFor(session.id, classId);
@@ -51,9 +55,14 @@ export default async function SyllabusPage({
         title="Syllabus"
         subtitle={`What is to be taught in ${className}, term by term`}
         right={canEditSyllabus(user.role)
-          ? <Link href="/manage/syllabus" className="btn btn-ghost">Set the syllabus</Link>
+          ? <>
+              <Link href="/syllabus/progress" className="btn btn-primary">Progress by centre</Link>
+              <Link href="/manage/syllabus" className="btn btn-ghost">Set the syllabus</Link>
+            </>
           : null}
       />
+
+      {isTeaching(user.role) && <TeacherPlan user={user} session={session} />}
 
       <Filters
         centers={isGlobalRole(user.role) ? centers : []}
