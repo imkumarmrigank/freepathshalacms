@@ -183,6 +183,7 @@ const MENU: Node[] = [
           { href: "/manage/centers", label: "Centres", feature: "centres" },
           { href: "/manage/classes", label: "Classes", roles: ["super_admin", "admin"] },
           { href: "/manage/sessions", label: "Sessions", roles: ["super_admin", "admin"] },
+          { href: "/manage/terms", label: "Term dates", roles: ["super_admin", "admin"] },
           { href: "/manage/working-days", label: "Working days", roles: ["super_admin", "admin"] },
           { href: "/manage/holidays", label: "Holidays",
             roles: ["super_admin", "admin", "mentor"] },

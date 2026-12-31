@@ -5,7 +5,8 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import { canEditSyllabus, canMarkSyllabus, isTeaching } from "@/lib/roles";
 import { itemsFor, progressFor, unitById } from "@/lib/syllabus";
-import { currentPosition, isCalendarYear, labelsFor } from "@/lib/term-calendar";
+import { termsFor } from "@/lib/term-dates-db";
+import { labelsFor } from "@/lib/term-calendar";
 import { currentSession } from "@/lib/queries";
 import MonthWork from "./MonthWork";
 
@@ -41,11 +42,13 @@ export default async function SyllabusUnitPage({
   const mayMark = Boolean(centerId)
     && (canMarkSyllabus(user.role) || canEditSyllabus(user.role));
 
+  const calendar = session ? await termsFor(session) : null;
+
   // For teachers, show items grouped by week; highlight current week if viewing the active month
   const currentWeekNo = isTeaching(user.role)
     ? (() => {
         if (!session) return 0;
-        const pos = currentPosition(session);
+        const pos = calendar!.position;
         return pos.phase === "teaching" && pos.term === unit.term_no && pos.monthNo === unit.month_no
           ? pos.weekNo
           : 0; // 0 = group by week but no week highlighted
@@ -55,7 +58,7 @@ export default async function SyllabusUnitPage({
   return (
     <>
       <PageHeader
-        title={`${unit.subject} — T${unit.term_no} · ${labelsFor(Boolean(session && isCalendarYear(session))).months[unit.term_no]?.[unit.month_no] ?? `Month ${unit.month_no}`}`}
+        title={`${unit.subject} — T${unit.term_no} · ${(calendar?.months ?? labelsFor(false).months)[unit.term_no]?.[unit.month_no] ?? `Month ${unit.month_no}`}`}
         subtitle={`${unit.class_name}${unit.heading ? ` · ${unit.heading}` : ""}`}
         back={{ href: "/syllabus", label: "Syllabus" }}
         right={canEditSyllabus(user.role)

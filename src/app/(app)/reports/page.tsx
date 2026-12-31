@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { termsFor } from "@/lib/term-dates-db";
+import { labelsFor } from "@/lib/term-calendar";
 import { today, toISODate } from "@/lib/format";
 import { requireFeature } from "@/lib/auth";
 import { centersForUser, currentSession, listClasses, listSessions } from "@/lib/queries";
@@ -104,6 +106,10 @@ export default async function ReportsPage({
   const pageRows = result ? result.rows.slice(pg.offset, pg.offset + PREVIEW_ROWS) : [];
   const win = result ? pageWindow(pg, pageRows.length, total) : null;
 
+  // the term names of the session being reported on
+  const termSession = sessions.find((x) => x.id === params.sessionId);
+  const termNames = (termSession ? await termsFor(termSession) : labelsFor(false)).terms;
+
   return (
     <>
       <PageHeader
@@ -127,6 +133,7 @@ export default async function ReportsPage({
         available={available}
         centers={centers}
         classes={classes}
+        termNames={termNames}
         sessions={sessions}
         showCenter={isGlobalRole(user.role)}
         current={{ ...sp, report: reportKey, from: params.from, to: params.to,

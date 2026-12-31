@@ -1,4 +1,6 @@
 import "server-only";
+import { termsFor } from "./term-dates-db";
+import { labelsFor } from "./term-calendar";
 import { onRoll, sessionIsPast } from "./roll";
 import { query, one } from "./db";
 import { groupByOf, reportByKey, type GroupBy } from "./report-meta";
@@ -3048,16 +3050,10 @@ async function absentWithReason(p: ReportParams, period: string): Promise<Report
 /* -------------------------------------------------------------- syllabus */
 
 async function syllabusProgress(p: ReportParams): Promise<ReportResult> {
-  const TERM_LABEL: Record<number, string> = {
-    1: "Term 1 (Apr–Jun)",
-    2: "Term 2 (Jul–Oct)",
-    3: "Term 3 (Nov–Jan)",
-  };
-  const MONTH_LABEL: Record<number, Record<number, string>> = {
-    1: { 1: "April", 2: "May", 3: "June" },
-    2: { 1: "August", 2: "September", 3: "October" },
-    3: { 1: "November", 2: "December", 3: "January" },
-  };
+  const session = await one<{ id: number; start_date: string; end_date: string }>(
+    "SELECT id, start_date, end_date FROM academic_sessions WHERE id = $1", [p.sessionId]);
+  const { terms: TERM_LABEL, months: MONTH_LABEL } = session
+    ? await termsFor(session) : labelsFor(false);
 
   const params: unknown[] = [p.sessionId];
   let where = "";

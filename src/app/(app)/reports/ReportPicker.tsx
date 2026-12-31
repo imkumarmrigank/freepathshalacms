@@ -49,11 +49,12 @@ function monthOptions() {
 }
 
 export default function ReportPicker({
-  available, centers, classes, sessions, current, showCenter,
+  available, centers, classes, sessions, current, showCenter, termNames,
 }: {
   available: ReportMeta[];
   centers: { id: number; code: string; name: string }[];
   classes: { id: number; name: string }[];
+  termNames: Record<number, string>;
   sessions: { id: number; name: string; is_current: boolean }[];
   current: Record<string, string | undefined>;
   showCenter: boolean;
@@ -288,9 +289,7 @@ export default function ReportPicker({
               <select className="select w-auto" value={current.term ?? ""}
                 onChange={(e) => push({ term: e.target.value })}>
                 <option value="">All terms</option>
-                <option value="1">Term 1 (Apr–Jun)</option>
-                <option value="2">Term 2 (Jul–Oct)</option>
-                <option value="3">Term 3 (Nov–Jan)</option>
+                {Object.entries(termNames).map(([n, name]) => <option key={n} value={n}>{name}</option>)}
               </select>
             </label>
           )}

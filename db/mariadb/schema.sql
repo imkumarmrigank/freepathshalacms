@@ -1427,3 +1427,15 @@ CREATE TABLE IF NOT EXISTS `exam_subject_settings` (
   CONSTRAINT `exam_subject_settings_kind_check` CHECK (`test_kind` IN ('monthly','promotional')),
   CONSTRAINT `exam_subject_settings_mode_check` CHECK (`mode` IN ('both','written','oral'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `session_terms` (
+  `session_id` BIGINT NOT NULL,
+  `term_no` INT NOT NULL,
+  `start_date` DATE NOT NULL,
+  `end_date` DATE NOT NULL,
+  `updated_by` BIGINT,
+  `updated_at` TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`session_id`, `term_no`),
+  CONSTRAINT `session_terms_no_check` CHECK (`term_no` IN (1, 2, 3)),
+  CONSTRAINT `session_terms_order_check` CHECK (`end_date` >= `start_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

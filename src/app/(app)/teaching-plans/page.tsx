@@ -9,7 +9,7 @@ import { pageFrom, pageWindow, totalOf } from "@/lib/paginate";
 import { fmtDate } from "@/lib/format";
 import { isGlobalRole, isTeaching } from "@/lib/roles";
 import { itemsFor, weekProgressFor } from "@/lib/syllabus";
-import { currentPosition, isCalendarYear, labelsFor } from "@/lib/term-calendar";
+import { termsFor } from "@/lib/term-dates-db";
 import WeeklyWork from "./WeeklyWork";
 
 export default async function TeachingPlansPage({
@@ -70,7 +70,8 @@ export default async function TeachingPlansPage({
     weekRemarks: Awaited<ReturnType<typeof weekProgressFor>>;
   }[] = [];
 
-  const pos = currentPosition(session);
+  const calendar = await termsFor(session);
+  const pos = calendar.position;
   const isTeaching_ = pos.phase === "teaching";
   const curTerm  = isTeaching_ ? pos.term    : 0;
   const curMonth = isTeaching_ ? pos.monthNo : 0;
@@ -112,7 +113,7 @@ export default async function TeachingPlansPage({
         title="Teaching plans"
         subtitle={isTeaching(user.role)
           ? pos.phase === "teaching"
-            ? `${session.name} · Term ${curTerm} · ${labelsFor(isCalendarYear(session)).months[curTerm]?.[curMonth] ?? `Month ${curMonth}`}, Week ${curWeek}`
+            ? `${session.name} · Term ${curTerm} · ${calendar.months[curTerm]?.[curMonth] ?? `Month ${curMonth}`}, Week ${curWeek}`
             : pos.phase === "revision"
             ? `${session.name} · ${pos.label}`
             : `${session.name} · Year end`
@@ -123,7 +124,7 @@ export default async function TeachingPlansPage({
       {weeklySections.length > 0 && (
         <section className="mt-4">
           <h2 className="mb-2 text-[15px] font-semibold">
-            This week's syllabus — Term {curTerm} · {labelsFor(isCalendarYear(session)).months[curTerm]?.[curMonth] ?? `Month ${curMonth}`}, Week {curWeek}
+            This week's syllabus — Term {curTerm} · {calendar.months[curTerm]?.[curMonth] ?? `Month ${curMonth}`}, Week {curWeek}
           </h2>
           <p className="mb-4 text-[13px] text-[var(--muted)]">
             Tick each topic as you teach it. Add remarks at the end of the week.
@@ -143,7 +144,7 @@ export default async function TeachingPlansPage({
                   subject={unit.subject}
                   termNo={unit.term_no}
                   monthNo={unit.month_no}
-                  monthLabel={labelsFor(isCalendarYear(session)).months[unit.term_no]?.[unit.month_no] ?? `Month ${unit.month_no}`}
+                  monthLabel={calendar.months[unit.term_no]?.[unit.month_no] ?? `Month ${unit.month_no}`}
                   className={unit.class_name}
                   existingRemarks={existingRemark}
                 />
