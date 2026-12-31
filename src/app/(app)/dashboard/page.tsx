@@ -155,6 +155,22 @@ export default async function Dashboard({
   // day shown is the last one with any register at all, so a quiet early
   // morning does not read as though every centre had failed to mark.
   const wantsDaily = user.role === "super_admin" || user.role === "admin";
+  // parent meetings in the diary from today on, at every centre
+  const ptmDiaryP = wantsDaily
+    ? query<{
+        id: number; title: string; meeting_date: string; start_time: string | null; end_time: string | null;
+        center_name: string; class_name: string | null; recorded: string; total: string;
+      }>(
+        `SELECT m.id, m.title, m.meeting_date, m.start_time, m.end_time,
+                ce.name AS center_name, cl.name AS class_name, count(*) OVER () AS total,
+                (SELECT count(*) FROM ptm_interactions i WHERE i.meeting_id = m.id) AS recorded
+           FROM ptm_meetings m
+           JOIN centers ce ON ce.id = m.center_id
+           LEFT JOIN class_levels cl ON cl.id = m.class_level_id
+          WHERE m.meeting_date >= $1 AND m.status IN ('scheduled','ongoing')
+          ORDER BY m.meeting_date, m.start_time, ce.code LIMIT 10`,
+        [today()])
+    : Promise.resolve([]);
   const dailyDayP = (async () => wantsDaily
     ? (await one<{ d: string }>(
         `SELECT max(att_date) AS d FROM student_attendance WHERE session_id = $1`,
@@ -223,10 +239,10 @@ export default async function Dashboard({
 
   const [
     [behind, counselling], audit, [students], [ptms], [followUps], attToday, recent,
-    upcoming, upcomingEvents, dailyDay, daily, [staff, away, leaveWaiting], byStatus,
+    upcoming, upcomingEvents, dailyDay, daily, [staff, away, leaveWaiting], byStatus, ptmDiary,
   ] = await Promise.all([
     supportP, auditP, studentsP, ptmsP, followUpsP, attTodayP, recentP,
-    upcomingP, upcomingEventsP, dailyDayP, dailyP, staffP, byStatusP,
+    upcomingP, upcomingEventsP, dailyDayP, dailyP, staffP, byStatusP, ptmDiaryP,
   ]);
   const countOf = (st: string) => byStatus.find((b) => b.status === st)?.n ?? 0;
   const totalStudents = byStatus.reduce((n, b) => n + b.n, 0);
@@ -396,6 +412,47 @@ export default async function Dashboard({
           <Link href="/students/new" className="btn btn-ghost">{t("Add student")}</Link>
         )}
       </div>
+
+      {wantsDaily && (
+        <>
+          <div className="label-cap mb-2.5 mt-6">
+            PTMs today and upcoming
+            {Number(ptmDiary[0]?.total ?? 0) > ptmDiary.length && ` · next ${ptmDiary.length} of ${ptmDiary[0].total}`}
+          </div>
+          <Card pad={false}>
+            {ptmDiary.length === 0 ? (
+              <Empty title="No PTM scheduled for today or later"
+                hint="A PTM appears here once it is scheduled."
+                action={<Link href="/ptm/meetings" className="btn btn-primary btn-sm">Schedule a PTM</Link>} />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="tbl">
+                  <thead>
+                    <tr><th>Date</th><th>Time</th><th>Centre</th><th>Class</th><th>Title</th><th>Recorded</th></tr>
+                  </thead>
+                  <tbody>
+                    {ptmDiary.map((m) => (
+                      <tr key={m.id}>
+                        <td className="whitespace-nowrap font-medium">
+                          {String(m.meeting_date).slice(0, 10) === today()
+                            ? <Badge tone="warn">Today</Badge> : fmtDate(m.meeting_date)}
+                        </td>
+                        <td className="whitespace-nowrap">
+                          {m.start_time ? `${m.start_time.slice(0, 5)}${m.end_time ? `–${m.end_time.slice(0, 5)}` : ""}` : "—"}
+                        </td>
+                        <td>{m.center_name}</td>
+                        <td>{m.class_name ?? "All classes"}</td>
+                        <td><Link href="/ptm/meetings" className="hover:text-[var(--brand)]">{m.title}</Link></td>
+                        <td className="tabular-nums">{m.recorded}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
 
       {wantsDaily && (
         <div className="mt-6">

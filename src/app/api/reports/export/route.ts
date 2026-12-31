@@ -35,7 +35,10 @@ export async function GET(req: Request) {
     to: url.searchParams.get("to") || today(),
     centerId: Number(url.searchParams.get("center")) || null,
     classId: Number(url.searchParams.get("class")) || null,
-    sessionId: Number(url.searchParams.get("session")) || session?.id || 0,
+    sessionId: url.searchParams.get("session") === "all" && key === "ptm-summary"
+      ? 0 : Number(url.searchParams.get("session")) || session?.id || 0,
+    mentorId: Number(url.searchParams.get("mentor")) || null,
+    engagement: url.searchParams.get("engagement") || null,
     role: url.searchParams.get("role") || null,
     groupBy: url.searchParams.get("groupBy") || null,
     offStatus: url.searchParams.get("offStatus") || null,

@@ -15,6 +15,7 @@ import { pageFrom, pageWindow, totalOf } from "@/lib/paginate";
 import { getT } from "@/lib/i18n";
 import { engagementLabel, parentLabel } from "@/lib/ptm-meta";
 import RecoveredMark from "@/components/Recovered";
+import FullTable from "./FullTable";
 
 const TONE: Record<string, string> = { attentive: "ok", neutral: "warn", resistant: "bad" };
 
@@ -24,6 +25,9 @@ export default async function PtmPage({
   const user = await requireFeature("ptm");
   const t = await getT();
   const sp = await searchParams;
+  // administrators read every filled item; everyone else keeps the short list
+  if (user.role === "super_admin" || user.role === "admin")
+    return <FullTable user={user} sp={sp} />;
   // A parent conversation is history: it stays listed when a new session
   // starts. The session is only a filter, for reading one year on its own.
   const [centers, classes, sessions] = await Promise.all([

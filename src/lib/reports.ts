@@ -65,6 +65,9 @@ export type ReportParams = {
   section?: string | null;
   outcome?: string | null;
   basis?: string | null;
+  /** PTM report: one mentor, or one level of parent engagement */
+  mentorId?: number | null;
+  engagement?: string | null;
 };
 
 const COUNTED = "('present','late','half_day')";   // counts towards attendance
@@ -1475,13 +1478,22 @@ async function examSummary(p: ReportParams, period: string): Promise<ReportResul
 /* -------------------------------------------------------------------- PTM */
 
 async function ptmSummary(p: ReportParams, period: string): Promise<ReportResult> {
-  const params: unknown[] = [p.sessionId, p.from, p.to];
+  const params: unknown[] = [p.from, p.to];
   let where = "";
+  // no session means every session
+  if (p.sessionId) { params.push(p.sessionId); where += ` AND i.session_id = $${params.length}`; }
+  if (p.mentorId) { params.push(p.mentorId); where += ` AND i.mentor_id = $${params.length}`; }
+  if (p.engagement) { params.push(p.engagement); where += ` AND i.engagement = $${params.length}`; }
+  if (p.q) {
+    params.push(`%${p.q.trim()}%`);
+    where += ` AND (st.first_name ILIKE $${params.length} OR st.last_name ILIKE $${params.length}
+                    OR st.enrollment_no ILIKE $${params.length} OR u.name ILIKE $${params.length})`;
+  }
   if (p.centerId) { params.push(p.centerId); where += ` AND i.center_id = $${params.length}`; }
   if (p.classId) { params.push(p.classId); where += ` AND i.class_level_id = $${params.length}`; }
 
   const rows = await query<ReportRow>(
-    `SELECT i.interaction_date::text AS interaction_date, ce.name AS center_name,
+    `SELECT i.id, i.interaction_date::text AS interaction_date, ce.name AS center_name,
             cl.name AS class_name, st.enrollment_no,
             trim(st.first_name || ' ' || COALESCE(st.last_name,'')) AS student,
             u.name AS mentor, i.parent_present, i.engagement, i.mode,
@@ -1504,8 +1516,8 @@ async function ptmSummary(p: ReportParams, period: string): Promise<ReportResult
        LEFT JOIN class_levels cl ON cl.id = i.class_level_id
        LEFT JOIN users u ON u.id = i.mentor_id
        LEFT JOIN users asg ON asg.id = i.follow_up_assignee_id
-      WHERE i.session_id = $1 AND i.interaction_date BETWEEN $2 AND $3 ${where}
-      ORDER BY i.interaction_date DESC, ce.code`,
+      WHERE i.interaction_date BETWEEN $1 AND $2 ${where}
+      ORDER BY i.interaction_date DESC, ce.code, i.id DESC`,
     params,
   );
 
